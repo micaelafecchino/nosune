@@ -1,0 +1,821 @@
+<title>Nosune</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<style>
+/* App mobile de una sola columna: encabezado arriba, contenido, barra de 5 pestañas fija abajo. */
+:root {
+  --bg: #F5F3FA; --surface: #FFFFFF; --surface-2: #EEEBF7; --ink: #1A1730; --muted: #4D4A63; --line: #E2DEEE;
+  --accent: #4433C9; --accent-2: #6D4FE0; --accent-soft: #ECEAFE; --accent-ink: #2E2391; --on-accent: #FFFFFF;
+  --warn-bg: #FFF1EA; --warn-line: #F4B393; --warn-ink: #9A3412; --danger-bg: #FDECEA; --danger-line: #E0A39C; --danger-ink: #8A1C12;
+  --ok-ink: #1F6B4F; --shadow: 0 2px 10px rgba(26,23,48,0.07);
+  --font: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #13111F; --surface: #1D1A2E; --surface-2: #26223A; --ink: #F1EEFB; --muted: #B6B1CC; --line: #34304A;
+  --accent: #8F80FF; --accent-2: #A08CFF; --accent-soft: #2B2650; --accent-ink: #D6CFFF; --on-accent: #120E2A;
+  --warn-bg: #3A2418; --warn-line: #8A4A26; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
+  --ok-ink: #8FE0BE; --shadow: 0 2px 10px rgba(0,0,0,0.35); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #13111F; --surface: #1D1A2E; --surface-2: #26223A; --ink: #F1EEFB; --muted: #B6B1CC; --line: #34304A;
+  --accent: #8F80FF; --accent-2: #A08CFF; --accent-soft: #2B2650; --accent-ink: #D6CFFF; --on-accent: #120E2A;
+  --warn-bg: #3A2418; --warn-line: #8A4A26; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
+  --ok-ink: #8FE0BE; --shadow: 0 2px 10px rgba(0,0,0,0.35); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+
+.wrap { max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px 8px; }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); cursor: pointer; max-width: 62%; }
+.chip .av { width: 38px; height: 38px; border-radius: 999px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.chip span.t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-sm { min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip-sm.danger { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-ink); }
+
+main { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+main .wrap { display: flex; flex-direction: column; gap: 14px; padding-block: 8px 0; }
+.h1 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.sub { color: var(--muted); font-size: 16px; }
+.h2 { font-size: 20px; font-weight: 700; }
+.card { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card.warn { background: var(--warn-bg); border: 2px solid var(--warn-line); box-shadow: none; }
+.card.hero { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); color: var(--on-accent); border: none; }
+.card.hero .sub { color: var(--on-accent); opacity: .88; }
+.card.soft { background: var(--accent-soft); border: none; box-shadow: none; }
+.kicker { font-size: 15px; font-weight: 600; color: var(--muted); }
+.warn .kicker { color: var(--warn-ink); }
+.big { font-size: 21px; font-weight: 700; line-height: 1.25; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.btn { min-height: 54px; border-radius: 16px; border: none; padding: 0 18px; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
+.btn.dark { background: var(--ink); color: var(--bg); }
+.btn.ghost { background: var(--surface); color: var(--ink); border: 2px solid var(--line); }
+.btn.light { background: var(--surface); color: var(--accent-ink); }
+.btn.link { background: transparent; color: var(--ink); text-decoration: underline; min-height: 44px; padding: 0 6px; }
+.btn.small { min-height: 44px; font-size: 15px; border-radius: 12px; padding: 0 14px; }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.dashed { min-height: 54px; border-radius: 16px; border: 2px dashed var(--line); background: transparent; font-size: 17px; font-weight: 700; cursor: pointer; width: 100%; }
+.bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 14px; }
+.seg button { min-height: 46px; border: none; border-radius: 11px; background: transparent; font-weight: 600; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.toggle { min-height: 46px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.toggle[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.item { display: flex; gap: 12px; align-items: center; }
+.check { width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; border: 3px solid var(--muted); background: var(--surface); cursor: pointer; display: grid; place-items: center; }
+.check[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.done .ttl { text-decoration: line-through; color: var(--muted); }
+.tag { display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+.tag.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.datebox { width: 62px; min-height: 70px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; line-height: 1.1; }
+.datebox b { font-size: 26px; }
+.datebox small { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.empty { text-align: center; color: var(--muted); padding: 20px 12px; border-radius: 18px; border: 2px dashed var(--line); }
+
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(26,23,48,0.06); padding: 8px max(6px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)); }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
+nav.tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; justify-content: center; border-radius: 14px; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: none; }
+nav.tabs a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+nav.tabs a.plus { justify-content: flex-end; margin-top: -26px; color: var(--ink); background: none; }
+nav.tabs a.plus span { width: 62px; height: 62px; border-radius: 999px; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); color: var(--on-accent); display: grid; place-items: center; border: 4px solid var(--surface); box-shadow: 0 4px 14px rgba(68,51,201,0.35); }
+
+.msgs { display: flex; flex-direction: column; gap: 10px; }
+.bub { max-width: 90%; padding: 12px 16px; border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
+.bub.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 6px; }
+.bub.card { white-space: normal; max-width: 96%; }
+.found { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 14px; background: var(--surface-2); }
+.found .ic { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.composer { position: fixed; left: 0; right: 0; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 5; background: var(--bg); padding-block: 8px; border-top: 1px solid var(--line); }
+.composer .wrap { display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); font-weight: 600; cursor: pointer; text-align: left; }
+.chips button.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+textarea, input[type=text], input[type=date], input[type=time], input[type=number], input[type=tel], select { width: 100%; min-height: 52px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); font-size: 17px; }
+textarea { resize: none; }
+label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.hint { font-size: 14px; color: var(--muted); }
+
+.sheet { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet .wrap { display: flex; flex-direction: column; gap: 14px; padding-block: 12px 40px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.days button { min-height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; }
+.days button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+details.col { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+details.col > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; }
+details.col > summary::-webkit-details-marker { display: none; }
+details.col .docs { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.doc { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.doc header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface-2); font-size: 14px; }
+.doc pre { margin: 0; padding: 10px 12px; font-family: var(--mono); font-size: 13px; line-height: 1.5; overflow-x: auto; white-space: pre; font-variant-numeric: tabular-nums; }
+code.path { font-family: var(--mono); font-size: 13px; background: var(--surface-2); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.count { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; font-size: 14px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 30; background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; max-width: 90vw; }
+.thinking { display: inline-flex; gap: 5px; }
+.thinking i { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); animation: blink 1.2s infinite; }
+.thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .thinking i { animation: none; opacity: .7; } }
+</style>
+
+<header class="top"><div class="wrap" id="top"></div></header>
+<main id="app"><div class="wrap" id="view"><p class="sub">Cargando…</p></div></main>
+<div id="composer"></div>
+<nav class="tabs" aria-label="Principal"><div class="in" id="tabs"></div></nav>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- utilidades ----------
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('nosune.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nosune.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const z2 = (n) => String(n).padStart(2, '0');
+const iso = (d) => d.getFullYear() + '-' + z2(d.getMonth() + 1) + '-' + z2(d.getDate());
+const parseISO = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+const diffDays = (a, b) => Math.round((parseISO(a) - parseISO(b)) / 86400000);
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS_C = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const validDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const fechaLarga = (s) => { if (!validDate(s)) return 'Sin fecha'; const d = parseISO(s); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
+const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const hoy = () => iso(new Date());
+const nowHM = () => { const d = new Date(); return z2(d.getHours()) + ':' + z2(d.getMinutes()); };
+const ICON = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  tick: '<path d="M5 12l5 5L20 7"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  send: '<path d="M4 12 20 4l-6 16-3-7z"/>'
+};
+const svg = (name, size = 24, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
+
+// ---------- estado ----------
+const COLS = ['personas', 'miembros', 'turnos', 'tareas', 'registros', 'compras', 'medicos', 'cargas'];
+const COL_INFO = {
+  personas: 'Las personas que se cuidan (perfiles)',
+  miembros: 'Quienes ayudan: familia y cuidadores',
+  turnos: 'Turnos médicos: a pedir, pedidos y realizados',
+  tareas: 'Tareas que se repiten (remedios, ejercicios, controles)',
+  registros: 'Cada vez que alguien marca una tarea como hecha',
+  compras: 'Compras recurrentes (remedios, ítems de cuidado)',
+  medicos: 'Fichas de los médicos',
+  cargas: 'Lo que se contó en el chat y lo que Claude entendió'
+};
+const S = {
+  data: Object.fromEntries(COLS.map((c) => [c, []])),
+  loaded: new Set(), db: null, user: null, uid: null, sample: null, ready: false, noDb: false, dbError: null,
+  view: 'inicio', fecha: hoy(), mine: false, turnosTab: 'proximos',
+  quien: LS.get('quien', ''), persona: LS.get('persona', ''),
+  chat: null, sheet: null, toastT: null, confirm: null, onb: {}
+};
+const persona = () => S.data.personas.find((p) => p.id === S.persona) || S.data.personas[0] || null;
+const delPersona = (arr) => { const p = persona(); return p ? arr.filter((x) => x.personaId === p.id) : []; };
+const miembros = () => S.data.miembros.map((m) => m.nombre).filter(Boolean);
+const quien = () => S.quien || '';
+const esMio = (resp) => !!resp && !!quien() && resp === quien();
+const respTexto = (r) => !r ? 'Nadie se encarga todavía' : (esMio(r) ? 'Te toca a vos' : 'Le toca a ' + r);
+
+// ---------- escritura ----------
+function stamp(o) { return { ...o, actualizadoEn: new Date().toISOString(), actualizadoPor: quien() || 'Sin nombre', actualizadoPorUid: S.uid || null }; }
+async function guard(fn, okMsg) {
+  if (!S.db) { toast('No hay base de datos en esta vista.'); return null; }
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+  catch (e) {
+    const code = e && e.code;
+    toast(code === 'quota_exceeded' ? 'La base de datos está llena: borrá datos de prueba en la pestaña Datos.' : code === 'invalid_argument' ? 'No se pudo guardar: hay un dato inválido.' : 'No se pudo guardar. Probá de nuevo.');
+    return null;
+  }
+}
+const add = (col, o) => guard(() => S.db.collection(col).add(stamp({ ...o, creadoEn: new Date().toISOString() })));
+const upd = (col, id, o) => guard(() => S.db.doc(col + '/' + id).update(stamp(o)));
+const put = (col, id, o) => guard(() => S.db.doc(col + '/' + id).set(stamp(o)));
+const del = (col, id) => guard(() => S.db.doc(col + '/' + id).delete());
+
+// ---------- reglas ----------
+function tareaToca(t, f) {
+  if (t.activa === false) return false;
+  if (t.desde && f < t.desde) return false;
+  if (t.hasta && f > t.hasta) return false;
+  const d = parseISO(f);
+  switch (t.frecuencia) {
+    case 'semanal': return Array.isArray(t.dias) && t.dias.map(Number).includes(d.getDay());
+    case 'mensual': return Number(t.diaMes || 1) === d.getDate();
+    case 'una_vez': return t.fecha === f;
+    default: return true;
+  }
+}
+function freqTexto(t) {
+  if (t.frecuencia === 'semanal') return 'Cada ' + (t.dias || []).map((i) => DIAS[i]).join(' y ');
+  if (t.frecuencia === 'mensual') return 'El día ' + (t.diaMes || 1) + ' de cada mes';
+  if (t.frecuencia === 'una_vez') return 'Una sola vez';
+  return 'Todos los días';
+}
+const regId = (f, tid) => f + '_' + tid;
+const registro = (f, tid) => S.data.registros.find((r) => r.id === regId(f, tid));
+function tareasDelDia(f) { return delPersona(S.data.tareas).filter((t) => tareaToca(t, f)).sort((a, b) => String(a.hora || '99').localeCompare(String(b.hora || '99'))); }
+function turnosOrden() { return delPersona(S.data.turnos).slice().sort((a, b) => String(a.fecha || '9999').localeCompare(String(b.fecha || '9999'))); }
+const turnosPorPedir = () => turnosOrden().filter((t) => t.estado === 'por_pedir');
+const turnosProximos = () => turnosOrden().filter((t) => t.estado === 'pedido' && validDate(t.fecha) && t.fecha >= hoy());
+const turnosSinContar = () => turnosOrden().filter((t) => t.estado === 'pedido' && validDate(t.fecha) && t.fecha < hoy());
+const turnosRealizados = () => turnosOrden().filter((t) => t.estado === 'realizado').reverse();
+function comprasOrden() { return delPersona(S.data.compras).slice().sort((a, b) => String(a.proximaFecha || '9999').localeCompare(String(b.proximaFecha || '9999'))); }
+
+// ---------- render ----------
+let rq = false;
+function scheduleRender() { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; render(); }); }
+function keepForm(fn) {
+  const act = document.activeElement; const actId = act && act.id;
+  let sel = null; try { if (act && 'selectionStart' in act && act.selectionStart != null) sel = [act.selectionStart, act.selectionEnd]; } catch (e) {}
+  const vals = {};
+  document.querySelectorAll('input[id], textarea[id], select[id]').forEach((el) => { vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  fn();
+  Object.entries(vals).forEach(([id, v]) => { const el = document.getElementById(id); if (!el || el.dataset.fresh === '1') return; if (el.type === 'checkbox') el.checked = v; else el.value = v; });
+  if (actId) { const el = document.getElementById(actId); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+}
+function render() {
+  keepForm(() => {
+    document.getElementById('top').innerHTML = renderTop();
+    document.getElementById('view').innerHTML = renderView();
+    document.getElementById('tabs').innerHTML = renderTabs();
+    document.getElementById('composer').innerHTML = S.view === 'cargar' && persona() ? renderComposer() : '';
+    document.getElementById('sheet').innerHTML = S.sheet ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
+  });
+  document.body.style.overflow = S.sheet ? 'hidden' : '';
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+  clearTimeout(S.toastT); S.toastT = setTimeout(() => { el.innerHTML = ''; }, 3200);
+}
+
+function renderTop() {
+  const p = persona();
+  if (!p) return '<span class="h2">Nosune</span>';
+  return '<button class="chip" data-a="sheet" data-v="personas" aria-label="Cambiar de persona"><span class="av">' + esc((p.nombre || '?').charAt(0).toUpperCase()) + '</span><span class="t">' + esc(p.nombre) + (p.relacion ? ' · ' + esc(p.relacion) : '') + '</span></button>'
+    + '<button class="chip-sm" data-a="sheet" data-v="quien">' + (quien() ? 'Sos ' + esc(quien()) : 'Elegí quién sos') + '</button>';
+}
+function renderTabs() {
+  const t = [['inicio', 'Inicio', 'home'], ['turnos', 'Turnos', 'cal'], ['cargar', 'Cargar', 'plus'], ['tareas', 'Tareas', 'check'], ['datos', 'Datos', 'db']];
+  return t.map(([id, label, ic]) => id === 'cargar'
+    ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + '</span>' + label + '</a>'
+    : '<a href="#' + id + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
+}
+function renderView() {
+  if (S.noDb) return '<div class="card warn"><span class="big">Abrí esta página desde Claude</span><span>La base de datos solo funciona dentro de claude.ai o de la app de Claude, con tu cuenta.</span></div>';
+  if (!S.ready) return '<p class="sub">Conectando con la base de datos…</p>';
+  if (S.dbError) return '<div class="card warn"><span class="big">Se cortó la conexión con la base de datos</span><span>Recargá la página para volver a conectar.</span></div>';
+  if (!persona()) return renderOnboarding();
+  switch (S.view) {
+    case 'turnos': return renderTurnos();
+    case 'cargar': return renderCargar();
+    case 'tareas': return renderTareas();
+    case 'datos': return renderDatos();
+    default: return renderInicio();
+  }
+}
+
+// ---------- primera vez ----------
+function renderOnboarding() {
+  const ms = miembros();
+  let h = '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Esta es la versión de prueba. Todo lo que cargues se guarda en una base de datos que podés ver en la pestaña Datos.</span>';
+  if (!quien()) {
+    h += '<div class="card"><span class="h2">¿Cómo te llamás?</span><span class="sub">Así la familia sabe quién hizo cada cosa.</span>';
+    if (ms.length) h += '<div class="chips">' + ms.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O agregá tu nombre:</span>';
+    h += '<input type="text" id="onbNombre" placeholder="Tu nombre" autocomplete="given-name"><button class="btn block" data-a="onbNombre">Seguir</button></div>';
+  } else {
+    h += '<div class="card"><span class="h2">¿A quién vas a cuidar?</span>'
+      + '<label class="f">Nombre<input type="text" id="onbPersona" placeholder="Ej.: Rosa"></label>'
+      + '<label class="f">¿Quién es para vos?<input type="text" id="onbRelacion" placeholder="Ej.: mamá"></label>'
+      + '<button class="btn block" data-a="onbPersona">Crear el perfil</button></div>';
+  }
+  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo (una mamá, dos ayudantes, turnos, remedios y compras). Quedan marcados como ejemplo y los podés borrar desde Datos.</span><button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button></div>';
+  return h;
+}
+
+// ---------- inicio ----------
+function renderInicio() {
+  const p = persona(); const f = hoy();
+  const porPedir = turnosPorPedir().filter((t) => !t.responsable);
+  const tareasSinResp = delPersona(S.data.tareas).filter((t) => t.activa !== false && !t.responsable);
+  const prox = turnosProximos()[0];
+  const sinContar = turnosSinContar();
+  const tdh = tareasDelDia(f); const hechas = tdh.filter((t) => registro(f, t.id)).length;
+  const compras = comprasOrden().filter((c) => validDate(c.proximaFecha) && diffDays(c.proximaFecha, f) <= 5);
+  let h = '';
+  porPedir.forEach((t) => {
+    h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">Pedir turno con ' + esc(t.especialidad || 'el médico') + '</span>'
+      + (quien() ? '<button class="btn dark" data-a="encargo" data-col="turnos" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '')
+      + '<button class="btn link" data-a="sheet" data-v="turno" data-id="' + esc(t.id) + '">Ver o elegir a otra persona</button></section>';
+  });
+  tareasSinResp.slice(0, 2).forEach((t) => {
+    h += '<section class="card warn"><span class="kicker">Tarea sin responsable</span><span class="big">' + esc(t.titulo) + '</span>'
+      + (quien() ? '<button class="btn dark" data-a="encargo" data-col="tareas" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '') + '</section>';
+  });
+  h += '<div><span class="h1">Hoy</span><div class="sub">' + esc(cap(fechaLarga(f))) + '</div></div>';
+  sinContar.slice(0, 1).forEach((t) => {
+    h += '<section class="card hero"><span class="sub">Ya fue · ' + esc(fechaLarga(t.fecha)) + '</span><span class="big">¿Cómo le fue a ' + esc(p.nombre) + ' en ' + esc(t.especialidad || 'el turno') + '?</span>'
+      + '<button class="btn light" data-a="contar" data-id="' + esc(t.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
+  });
+  h += '<a class="card" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (tdh.length ? hechas + ' de ' + tdh.length : 'Ninguna') + '</span></span>'
+    + (tdh.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + tdh.length + ' tareas hechas"><i style="width:' + Math.round(hechas / tdh.length * 100) + '%"></i></div>' : '<span class="sub">Cargá remedios o ejercicios desde Cargar.</span>') + '</a>';
+  if (prox) {
+    h += '<section class="card"><span class="kicker">Próximo turno · ' + (diffDays(prox.fecha, f) === 0 ? 'hoy' : 'en ' + diffDays(prox.fecha, f) + ' días') + '</span><span class="big">' + esc(prox.especialidad || 'Turno') + '</span>'
+      + '<span>' + esc(cap(fechaLarga(prox.fecha))) + (prox.hora ? ', ' + esc(prox.hora) : '') + '</span>'
+      + '<span class="sub">' + esc([prox.medico, prox.institucion].filter(Boolean).join(' · ') || 'Sin datos del lugar') + '</span>'
+      + '<span class="sub">' + (prox.acompana ? 'Va con ' + esc(prox.acompana) : 'Falta decidir quién acompaña') + '</span>'
+      + '<button class="btn" data-a="sheet" data-v="turno" data-id="' + esc(prox.id) + '">Ver turno</button></section>';
+  }
+  compras.forEach((c) => {
+    const d = diffDays(c.proximaFecha, f);
+    h += '<section class="card"><span class="kicker">Para reponer</span><span class="big">' + esc(c.item) + '</span><span class="sub">' + (d < 0 ? 'Se terminó hace ' + (-d) + ' días' : d === 0 ? 'Se termina hoy' : 'Quedan ' + d + ' días') + ' · ' + esc(respTexto(c.responsable)) + '</span><a class="btn ghost small" href="#tareas">Ir a compras</a></section>';
+  });
+  h += '<a class="card soft" href="#cargar" style="text-decoration:none;color:inherit"><span class="row">' + svg('mic', 28) + '<span class="grow"><span class="h2">¿Alguna novedad?</span><br><span class="sub">Contala con tus palabras y la ordenamos.</span></span></span></a>';
+  return h;
+}
+
+// ---------- turnos ----------
+function turnoCard(t) {
+  const d = validDate(t.fecha) ? parseISO(t.fecha) : null;
+  return '<button class="card" style="text-align:left;cursor:pointer" data-a="sheet" data-v="turno" data-id="' + esc(t.id) + '"><span class="item">'
+    + (d ? '<span class="datebox"><small>' + DIAS_C[d.getDay()] + '</small><b>' + d.getDate() + '</b><small>' + MESES[d.getMonth()].slice(0, 3) + '</small></span>' : '<span class="datebox"><small>Sin</small><small>fecha</small></span>')
+    + '<span class="grow"><span class="big" style="display:block">' + esc(t.especialidad || 'Turno') + '</span>'
+    + '<span style="display:block">' + esc([t.hora, t.medico].filter(Boolean).join(' · ')) + '</span>'
+    + '<span class="sub" style="display:block">' + esc(t.institucion || '') + '</span>'
+    + (t.estado === 'realizado' ? (t.resumen ? '<span class="sub" style="display:block">' + esc(t.resumen) + '</span>' : '') : '<span class="sub" style="display:block">' + (t.acompana ? 'Va con ' + esc(t.acompana) : esc(respTexto(t.responsable))) + '</span>')
+    + '</span></span></button>';
+}
+function renderTurnos() {
+  const tabs = [['proximos', 'Próximos'], ['anteriores', 'Anteriores'], ['medicos', 'Médicos']];
+  let h = '<span class="h1">Turnos</span><div class="seg" role="group" aria-label="Turnos">' + tabs.map(([id, l]) => '<button data-a="ttab" data-v="' + id + '" aria-pressed="' + (S.turnosTab === id) + '">' + l + '</button>').join('') + '</div>';
+  if (S.turnosTab === 'medicos') {
+    const ms = delPersona(S.data.medicos);
+    h += ms.length ? ms.map((m) => '<div class="card"><span class="big">' + esc(m.nombre) + '</span><span>' + esc([m.especialidad, m.institucion].filter(Boolean).join(' · ')) + '</span>' + (m.telefono ? '<span class="row"><span class="grow">Teléfono: <b>' + esc(m.telefono) + '</b></span><button class="btn small ghost" data-a="copiar" data-v="' + esc(m.telefono) + '">Copiar</button></span>' : '<span class="sub">Sin teléfono cargado</span>') + '</div>').join('') : '<p class="empty">Todavía no hay médicos. Se agregan solos cuando contás una consulta, o a mano.</p>';
+    h += '<button class="dashed" data-a="sheet" data-v="medico">+ Agregar un médico</button>';
+    return h;
+  }
+  if (S.turnosTab === 'anteriores') {
+    const sc = turnosSinContar(); const re = turnosRealizados();
+    if (sc.length) h += '<span class="h2">Ya fueron: falta contar cómo le fue</span>' + sc.map(turnoCard).join('');
+    h += '<span class="h2">Historia</span>' + (re.length ? re.map(turnoCard).join('') : '<p class="empty">Cuando cuentes cómo le fue en un turno, aparece acá.</p>');
+    return h;
+  }
+  const pp = turnosPorPedir(); const pr = turnosProximos();
+  if (pp.length) h += '<span class="h2" style="color:var(--warn-ink)">Falta pedir</span>' + pp.map(turnoCard).join('');
+  h += '<span class="h2">Turnos pedidos</span>' + (pr.length ? pr.map(turnoCard).join('') : '<p class="empty">No hay turnos próximos.</p>');
+  h += '<button class="dashed" data-a="sheet" data-v="turno">+ Cargar un turno</button>';
+  return h;
+}
+
+// ---------- tareas y compras ----------
+function renderTareas() {
+  const f = S.fecha; let ts = tareasDelDia(f); if (S.mine) ts = ts.filter((t) => esMio(t.responsable));
+  const rel = f === hoy() ? 'Hoy' : f === addDays(hoy(), 1) ? 'Mañana' : f === addDays(hoy(), -1) ? 'Ayer' : cap(DIAS[parseISO(f).getDay()]);
+  let h = '<div class="row between"><span class="h1">Tareas</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>'
+    + '<div class="row"><button class="chip-sm" data-a="dia" data-v="-1" aria-label="Día anterior">' + svg('back', 22) + '</button><div class="grow" style="text-align:center"><b>' + esc(rel) + '</b><div class="sub">' + parseISO(f).getDate() + ' de ' + MESES[parseISO(f).getMonth()] + '</div></div><button class="chip-sm" data-a="dia" data-v="1" aria-label="Día siguiente" style="transform:scaleX(-1)">' + svg('back', 22) + '</button></div>';
+  h += ts.length ? ts.map((t) => {
+    const r = registro(f, t.id);
+    const quienTxt = r ? (r.hechoPor && r.hechoPor === quien() ? 'Lo marcaste vos' : 'Lo marcó ' + (r.hechoPor || 'alguien')) + (r.hora ? ' a las ' + r.hora : '') : respTexto(t.responsable);
+    return '<div class="card' + (r ? ' done' : '') + '"><div class="item"><div class="grow"><span class="row" style="flex-wrap:wrap"><b class="sub">' + esc(t.hora || 'Sin hora') + '</b>' + (t.frecuencia && t.frecuencia !== 'diaria' ? '<span class="tag">' + esc(freqTexto(t)) + '</span>' : '') + '</span><div class="ttl big">' + esc(t.titulo) + '</div><div class="sub"' + (r ? ' style="color:var(--ok-ink);font-weight:600"' : '') + '>' + esc(quienTxt) + '</div></div>'
+      + '<button class="check" data-a="hecho" data-id="' + esc(t.id) + '" aria-pressed="' + !!r + '" aria-label="' + (r ? 'Desmarcar ' : 'Marcar como hecho: ') + esc(t.titulo) + '">' + (r ? svg('tick', 30, 3) : '') + '</button></div></div>';
+  }).join('') : '<p class="empty">' + (S.mine ? 'No tenés tareas este día.' : 'No hay tareas para este día.') + '</p>';
+  h += '<button class="dashed" data-a="sheet" data-v="tarea">+ Agregar una tarea que se repite</button>';
+  let cs = comprasOrden(); if (S.mine) cs = cs.filter((c) => esMio(c.responsable));
+  h += '<span class="h1" style="margin-top:10px">Compras</span>';
+  h += cs.length ? cs.map((c) => {
+    const d = validDate(c.proximaFecha) ? diffDays(c.proximaFecha, hoy()) : null; const urg = d != null && d <= 5;
+    const ult = Array.isArray(c.historial) && c.historial.length ? c.historial[c.historial.length - 1] : null;
+    let x = '<div class="card' + (urg ? ' warn' : '') + '"><span class="big">' + esc(c.item) + '</span><span' + (urg ? ' style="font-weight:700;color:var(--warn-ink)"' : '') + '>' + (d == null ? 'Sin fecha' : d < 0 ? 'Se terminó hace ' + (-d) + ' días' : d === 0 ? 'Se termina hoy' : 'Quedan ' + d + ' días') + '</span>'
+      + '<span class="sub">' + esc([c.conReceta ? 'Con receta' : 'Sin receta', 'cada ' + (c.cadaDias || 30) + ' días', respTexto(c.responsable)].join(' · ')) + '</span>'
+      + (ult ? '<span class="sub">Última compra: ' + esc(ult.por || 'alguien') + ', ' + esc(fechaLarga(ult.fecha)) + '</span>' : '');
+    if (S.onb.comprando === c.id) x += '<span class="h2">¿Quién lo compró?</span><div class="chips">' + miembros().map((n) => '<button data-a="comprado" data-id="' + esc(c.id) + '" data-v="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div><button class="btn link" data-a="comprando" data-id="">Cancelar</button>';
+    else x += '<button class="btn dark" data-a="comprando" data-id="' + esc(c.id) + '">Ya lo compramos</button>';
+    return x + '</div>';
+  }).join('') : '<p class="empty">No hay compras recurrentes.</p>';
+  h += '<button class="dashed" data-a="sheet" data-v="compra">+ Agregar una compra</button>';
+  return h;
+}
+
+// ---------- datos ----------
+function renderDatos() {
+  const all = []; COLS.forEach((c) => S.data[c].forEach((d) => all.push({ c, d })));
+  all.sort((a, b) => String(b.d.actualizadoEn || '').localeCompare(String(a.d.actualizadoEn || '')));
+  const ej = all.filter((x) => x.d.ejemplo).length;
+  let h = '<span class="h1">Base de datos</span><span class="sub">Así queda guardado lo que cargás: cada colección es una lista de documentos y cada documento es un registro con sus campos. Se actualiza en vivo.</span>';
+  h += '<div class="card"><span class="h2">Últimos cambios</span>' + (all.length ? all.slice(0, 6).map((x) => '<span class="row between"><span class="grow"><code class="path">' + esc(x.c + '/' + x.d.id) + '</code><br><span class="sub">' + esc(x.d.actualizadoPor || '—') + ' · ' + esc(String(x.d.actualizadoEn || '').replace('T', ' ').slice(0, 16)) + '</span></span></span>').join('') : '<span class="sub">Todavía no hay datos.</span>') + '</div>';
+  COLS.forEach((c) => {
+    const docs = S.data[c].slice().sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')));
+    h += '<details class="col"' + (S.onb['open_' + c] ? ' open' : '') + ' data-col="' + c + '"><summary><span class="grow"><b>' + c + '</b><br><span class="sub">' + esc(COL_INFO[c]) + '</span></span><span class="count">' + docs.length + '</span></summary><div class="docs">'
+      + (docs.length ? docs.map((d) => {
+        const body = { ...d }; delete body.id;
+        const confirmando = S.confirm === c + '/' + d.id;
+        return '<div class="doc"><header><code class="path">' + esc(c + '/' + d.id) + '</code>' + (confirmando ? '<span class="row"><button class="chip-sm danger" data-a="borrarDoc" data-col="' + c + '" data-id="' + esc(d.id) + '">Borrar</button><button class="chip-sm" data-a="confirm" data-v="">No</button></span>' : '<button class="chip-sm" data-a="confirm" data-v="' + esc(c + '/' + d.id) + '">Borrar</button>') + '</header><pre>' + esc(JSON.stringify(body, null, 2)) + '</pre></div>';
+      }).join('') : '<p class="sub" style="padding:0 4px">Vacía.</p>') + '</div></details>';
+  });
+  h += '<button class="btn ghost block" data-a="copiarTodo">Copiar todo como JSON</button>';
+  if (ej) h += S.confirm === 'ejemplos' ? '<div class="card warn"><span>¿Borrar los ' + ej + ' registros de ejemplo? Lo que cargaste vos queda.</span><div class="row"><button class="btn dark" data-a="borrarEjemplos">Sí, borrar</button><button class="btn ghost" data-a="confirm" data-v="">Cancelar</button></div></div>' : '<button class="btn ghost block" data-a="confirm" data-v="ejemplos">Borrar datos de ejemplo (' + ej + ')</button>';
+  else h += '<button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button>';
+  return h;
+}
+
+// ---------- cargar (chat) ----------
+function newChat(turnoId) {
+  const p = persona(); const t = turnoId ? S.data.turnos.find((x) => x.id === turnoId) : null;
+  S.chat = { turnoId: t ? t.id : null, phase: 'idle', msgs: [{ who: 'bot', text: t
+    ? 'Contame cómo le fue a ' + p.nombre + ' en ' + (t.especialidad || 'el turno') + ' (' + fechaLarga(t.fecha) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
+    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo… Yo lo ordeno y te pregunto lo que falte.' }], result: null, qi: 0, ctl: null };
+}
+function itemTexto(it) {
+  switch (it.tipo) {
+    case 'consulta': return ['C', 'Consulta', (it.especialidad || 'Consulta') + (it.fecha ? ' · ' + fechaLarga(it.fecha) : ''), it.resumen || ''];
+    case 'turno': return ['T', it.estado === 'por_pedir' || !it.fecha ? 'Turno a pedir' : 'Turno', (it.especialidad || 'Turno') + (it.fecha ? ' · ' + fechaLarga(it.fecha) + (it.hora ? ', ' + it.hora : '') : ''), respTexto(it.responsable)];
+    case 'tarea': return ['D', 'Tarea que se repite', it.titulo || 'Tarea', freqTexto({ frecuencia: it.frecuencia, dias: it.dias, diaMes: it.diaMes }) + (it.hora ? ' · ' + it.hora : '') + ' · ' + respTexto(it.responsable)];
+    case 'compra': return ['R', 'Compra', it.item || 'Compra', (it.conReceta ? 'Con receta · ' : '') + 'cada ' + (it.cadaDias || 30) + ' días · ' + respTexto(it.responsable)];
+    case 'medico': return ['M', 'Médico', it.nombre || 'Médico', [it.especialidad, it.institucion].filter(Boolean).join(' · ')];
+    case 'dato_persona': return ['P', 'Dato de ' + (persona() || {}).nombre, cap(String(it.campo || '')), String(it.valor || '')];
+    default: return ['?', it.tipo, '', ''];
+  }
+}
+function renderCargar() {
+  if (!S.chat) newChat(null);
+  const c = S.chat;
+  let h = '<div class="row between"><span class="h1">Cargar</span><button class="chip-sm" data-a="nuevoChat">Empezar de nuevo</button></div><div class="msgs">';
+  c.msgs.forEach((m) => {
+    if (m.who === 'found') {
+      h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
+    } else if (m.who === 'done') {
+      h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span><a class="btn small" href="#datos">Ver cómo quedó en la base de datos</a></div>';
+    } else {
+      h += '<div class="bub ' + (m.who === 'me' ? 'me' : 'bot') + '">' + esc(m.text) + '</div>';
+    }
+  });
+  if (c.phase === 'thinking') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
+  h += '</div><div style="height:' + (c.phase === 'review' ? 90 : c.phase === 'asking' ? 230 : 190) + 'px"></div>';
+  return h;
+}
+function renderComposer() {
+  const c = S.chat || {}; let chips = '';
+  if (c.phase === 'asking') {
+    const q = c.result.preguntas[c.qi];
+    chips = '<div class="chips">' + (q.opciones || []).map((o, i) => '<button data-a="resp" data-v="' + i + '">' + esc(o) + '</button>').join('') + '<button data-a="resp" data-v="later">Más tarde</button></div>';
+  } else if (c.phase === 'review') {
+    return '<div class="composer"><div class="wrap"><div class="row"><button class="btn grow" data-a="guardarTodo">Guardar todo</button><button class="btn ghost" data-a="nuevoChat">Descartar</button></div></div></div>';
+  } else if (c.phase === 'idle' || c.phase === 'error') {
+    chips = '<div class="chips"><button data-a="sheet" data-v="manual">Cargar a mano</button></div>';
+  }
+  const busy = c.phase === 'thinking';
+  return '<div class="composer"><div class="wrap">' + chips
+    + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'O escribí tu respuesta' : 'Escribí o dictá con el micrófono del teclado') + '"' + (busy ? ' disabled' : '') + '></textarea>'
+    + (busy ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar">' + svg('send', 22) + '</button>') + '</div>'
+    + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
+}
+
+function buildPrompt(texto) {
+  const p = persona(); const c = S.chat;
+  const ts = turnosOrden().slice(-20).map((t) => ({ id: t.id, especialidad: t.especialidad || null, medico: t.medico || null, fecha: t.fecha || null, estado: t.estado }));
+  const meds = delPersona(S.data.medicos).map((m) => m.nombre);
+  return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan.\n'
+    + 'Hoy es ' + hoy() + ' (' + fechaLarga(hoy()) + ').\n'
+    + 'La persona es ' + p.nombre + (p.relacion ? ' (' + p.relacion + ' de quien escribe)' : '') + '.\n'
+    + 'Quien escribe se llama ' + (quien() || 'sin nombre') + '. Personas que ayudan (posibles responsables): ' + (miembros().join(', ') || 'ninguna cargada') + '.\n'
+    + 'Médicos ya cargados: ' + (meds.join(', ') || 'ninguno') + '.\n'
+    + 'Turnos ya cargados: ' + JSON.stringify(ts) + '\n'
+    + (c.turnoId ? 'Este mensaje cuenta cómo le fue en el turno con id "' + c.turnoId + '": usá ese id en "turnoAsociadoId" y poné un item "consulta".\n' : 'Si el mensaje cuenta una consulta que corresponde a un turno ya cargado, poné su id en "turnoAsociadoId".\n')
+    + '\nMensaje (escrito o dictado, puede tener errores de dictado):\n"""\n' + texto.slice(0, 6000) + '\n"""\n\n'
+    + 'Extraé todo lo que haya para guardar. Respondé SOLO con un objeto JSON con esta forma:\n'
+    + '{"respuesta":"1 o 2 frases cortas para quien escribe, confirmando lo que entendiste",'
+    + '"turnoAsociadoId":"id o null",'
+    + '"items":[\n'
+    + ' {"tipo":"consulta","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD","resumen":"qué dijo el médico, en una o dos frases","acompana":"nombre o null"},\n'
+    + ' {"tipo":"turno","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD o null","hora":"HH:MM o null","estado":"pedido|por_pedir","responsable":"nombre o null","acompana":"nombre o null"},\n'
+    + ' {"tipo":"tarea","titulo":"","tipoTarea":"medicamento|ejercicio|control|tramite","frecuencia":"diaria|semanal|mensual|una_vez","dias":[0-6 solo si es semanal, 0=domingo],"diaMes":"número o null","fecha":"YYYY-MM-DD si es una_vez","hora":"HH:MM o null","hasta":"YYYY-MM-DD o null","responsable":"nombre o null"},\n'
+    + ' {"tipo":"compra","item":"","tipoCompra":"medicamento|cuidado","conReceta":true,"cadaDias":30,"responsable":"nombre o null"},\n'
+    + ' {"tipo":"medico","nombre":"","especialidad":"","institucion":"","telefono":""},\n'
+    + ' {"tipo":"dato_persona","campo":"alergias|enfermedades|obraSocial|edad","valor":""}\n'
+    + '],\n'
+    + '"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"]}]}\n\n'
+    + 'Reglas:\n- Incluí solo los items que el mensaje justifica; no inventes datos. Un remedio nuevo suele ser una tarea (tomarlo) y una compra (comprarlo).\n'
+    + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. Si no se puede saber, null.\n'
+    + '- "dias" son números del 0 (domingo) al 6 (sábado). Un tratamiento "por un mes" lleva "hasta".\n'
+    + '- Un médico nuevo que no está en la lista va como item "medico".\n'
+    + '- Preguntas: como máximo 4, solo de datos importantes que faltan (nombre de un remedio, horario, quién se encarga, fecha de un turno). Cada una con 2 a 4 opciones cortas. Para quién se encarga, ofrecé los nombres de las personas que ayudan y "Nadie todavía". "item" es el índice en "items".\n'
+    + '- Escribí en español rioplatense, con voseo, frases cortas y simples.';
+}
+async function enviar(texto) {
+  texto = String(texto || '').trim(); if (!texto) return;
+  const c = S.chat;
+  if (c.phase === 'asking') { responder(texto, true); return; }
+  if (c.phase === 'review') return;
+  c.msgs.push({ who: 'me', text: texto });
+  if (!S.sample) {
+    c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "Cargar a mano".' });
+    c.phase = 'error'; clearInput(); render(); return;
+  }
+  c.phase = 'thinking'; c.texto = texto; clearInput(); render(); scrollEnd();
+  const ctl = new AbortController(); c.ctl = ctl;
+  try {
+    const r = await S.sample.json(buildPrompt(texto), { signal: ctl.signal, cache: false });
+    if (S.chat !== c) return;
+    const items = (Array.isArray(r && r.items) ? r.items : []).filter((it) => it && ['consulta', 'turno', 'tarea', 'compra', 'medico', 'dato_persona'].includes(it.tipo));
+    const preguntas = (Array.isArray(r && r.preguntas) ? r.preguntas : []).filter((q) => q && Number.isInteger(q.item) && items[q.item] && q.campo && q.pregunta).slice(0, 4);
+    c.result = { items, preguntas, turnoAsociadoId: c.turnoId || (r && typeof r.turnoAsociadoId === 'string' && S.data.turnos.some((t) => t.id === r.turnoAsociadoId) ? r.turnoAsociadoId : null), respuesta: String((r && r.respuesta) || '') };
+    if (!items.length) { c.msgs.push({ who: 'bot', text: (c.result.respuesta ? c.result.respuesta + '\n\n' : '') + 'No encontré nada para guardar. ¿Me contás un poco más?' }); c.phase = 'idle'; render(); scrollEnd(); return; }
+    c.msgs.push({ who: 'found', text: c.result.respuesta || 'Entendí esto:', items });
+    c.qi = 0;
+    if (preguntas.length) { c.msgs.push({ who: 'bot', text: 'Me faltan ' + preguntas.length + (preguntas.length === 1 ? ' dato.' : ' datos.') + ' ' + preguntas[0].pregunta }); c.phase = 'asking'; }
+    else toReview();
+  } catch (e) {
+    if (S.chat !== c) return;
+    const code = e && e.code;
+    if (code === 'cancelled') { c.msgs.push({ who: 'bot', text: 'Listo, lo dejé ahí.' }); c.phase = 'idle'; }
+    else if (code === 'not_granted' || code === 'sampling_disabled' || code === 'capability_disabled' || code === 'capability_removed' || code === 'not_declared') { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Podés cargarlo a mano.' }); c.phase = 'error'; }
+    else if (code === 'rate_limited') { c.msgs.push({ who: 'bot', text: 'Estoy con muchos pedidos. Probá de nuevo en un rato.' }); c.phase = 'error'; }
+    else { c.msgs.push({ who: 'bot', text: 'No pude entender bien el mensaje. Probá de nuevo o cargalo a mano.' }); c.phase = 'error'; }
+  }
+  render(); scrollEnd();
+}
+function responder(valor, libre) {
+  const c = S.chat; const q = c.result.preguntas[c.qi]; const it = c.result.items[q.item];
+  if (valor === 'later') { c.msgs.push({ who: 'me', text: 'Más tarde' }); c.pendientes = (c.pendientes || []).concat(q.pregunta); }
+  else {
+    let v = libre ? valor : (q.opciones || [])[Number(valor)];
+    c.msgs.push({ who: 'me', text: String(v) });
+    if (q.campo === 'responsable' || q.campo === 'acompana') v = /nadie/i.test(v) ? null : v;
+    if (q.campo === 'cadaDias' || q.campo === 'diaMes') { const n = parseInt(v, 10); v = Number.isFinite(n) ? n : it[q.campo]; }
+    if (q.campo === 'hora') { const m = String(v).match(/(\d{1,2})(?::(\d{2}))?/); v = m ? z2(Math.min(23, +m[1])) + ':' + (m[2] || '00') : v; }
+    it[q.campo] = v;
+  }
+  c.qi++;
+  if (c.qi < c.result.preguntas.length) c.msgs.push({ who: 'bot', text: c.result.preguntas[c.qi].pregunta });
+  else toReview();
+  clearInput(); render(); scrollEnd();
+}
+function toReview() {
+  const c = S.chat; c.phase = 'review';
+  c.msgs.push({ who: 'found', text: 'Esto voy a guardar:', items: c.result.items });
+}
+async function guardarTodo() {
+  const c = S.chat; const p = persona(); const f = hoy(); let n = 0; const writes = [];
+  for (const it of c.result.items) {
+    if (it.tipo === 'consulta') {
+      const data = { especialidad: it.especialidad || null, medico: it.medico || null, institucion: it.institucion || null, resumen: it.resumen || null, acompana: it.acompana || null, estado: 'realizado' };
+      const tid = c.result.turnoAsociadoId;
+      if (tid) { Object.keys(data).forEach((k) => { if (data[k] == null) delete data[k]; }); writes.push(upd('turnos', tid, data)); }
+      else writes.push(add('turnos', { ...data, personaId: p.id, fecha: validDate(it.fecha) ? it.fecha : f }));
+    } else if (it.tipo === 'turno') {
+      const fe = validDate(it.fecha) ? it.fecha : null;
+      writes.push(add('turnos', { personaId: p.id, especialidad: it.especialidad || null, medico: it.medico || null, institucion: it.institucion || null, fecha: fe, hora: it.hora || null, estado: fe && it.estado !== 'por_pedir' ? 'pedido' : 'por_pedir', responsable: it.responsable || null, acompana: it.acompana || null }));
+    } else if (it.tipo === 'tarea') {
+      const fr = ['diaria', 'semanal', 'mensual', 'una_vez'].includes(it.frecuencia) ? it.frecuencia : 'diaria';
+      writes.push(add('tareas', { personaId: p.id, titulo: it.titulo || 'Tarea', tipo: it.tipoTarea || 'control', frecuencia: fr, dias: fr === 'semanal' && Array.isArray(it.dias) ? it.dias.map(Number).filter((d) => d >= 0 && d <= 6) : null, diaMes: fr === 'mensual' ? Number(it.diaMes) || parseISO(f).getDate() : null, fecha: fr === 'una_vez' ? (validDate(it.fecha) ? it.fecha : f) : null, hora: it.hora || null, desde: f, hasta: validDate(it.hasta) ? it.hasta : null, responsable: it.responsable || null, activa: true }));
+    } else if (it.tipo === 'compra') {
+      const cd = Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30;
+      writes.push(add('compras', { personaId: p.id, item: it.item || 'Compra', tipo: it.tipoCompra || 'medicamento', conReceta: !!it.conReceta, cadaDias: cd, proximaFecha: addDays(f, cd), responsable: it.responsable || null, historial: [] }));
+    } else if (it.tipo === 'medico') {
+      if (!delPersona(S.data.medicos).some((m) => String(m.nombre).toLowerCase() === String(it.nombre).toLowerCase())) writes.push(add('medicos', { personaId: p.id, nombre: it.nombre || 'Médico', especialidad: it.especialidad || null, institucion: it.institucion || null, telefono: it.telefono || null }));
+    } else if (it.tipo === 'dato_persona') {
+      const campo = it.campo; const v = String(it.valor || '').trim(); if (!v) continue;
+      if (campo === 'alergias' || campo === 'enfermedades') writes.push(upd('personas', p.id, { [campo]: Array.from(new Set([...(p[campo] || []), v])) }));
+      else if (campo === 'obraSocial' || campo === 'edad') writes.push(upd('personas', p.id, { [campo]: campo === 'edad' ? (parseInt(v, 10) || v) : v }));
+      else continue;
+    }
+    n++;
+  }
+  c.phase = 'saving'; render();
+  const res = await Promise.all(writes);
+  const ok = res.filter((r) => r !== null).length;
+  await add('cargas', { personaId: p.id, texto: c.texto || '', turnoAsociadoId: c.result.turnoAsociadoId || null, interpretado: c.result.items, pendientes: c.pendientes || [], guardados: ok });
+  c.phase = 'done';
+  c.msgs.push({ who: 'done', text: ok === writes.length ? 'Listo. Guardé ' + n + (n === 1 ? ' cosa.' : ' cosas.') + (c.pendientes && c.pendientes.length ? ' Quedó para más tarde: ' + c.pendientes.join(' ') : '') : 'Guardé ' + ok + ' de ' + writes.length + '. Lo que falló lo podés cargar a mano.' });
+  render(); scrollEnd();
+}
+function clearInput() { const el = document.getElementById('chatInput'); if (el) { el.value = ''; el.dataset.fresh = '1'; } }
+function scrollEnd() { requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })); }
+
+// ---------- hojas (formularios) ----------
+const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (String(cur ?? '') === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>';
+const respSelect = (id, cur) => '<select id="' + id + '">' + opt('', 'Nadie todavía', cur || '') + miembros().map((n) => opt(n, n, cur)).join('') + '</select>';
+function sheetHead(title, back) { return '<div class="row between"><button class="btn link" data-a="cerrar">' + svg(back ? 'back' : 'x', 22) + (back ? 'Volver' : 'Cerrar') + '</button></div><span class="h1">' + esc(title) + '</span>'; }
+function renderSheet() {
+  const s = S.sheet; let h = '<div class="wrap">';
+  if (s.v === 'personas') {
+    h += sheetHead('¿A quién querés ver?') + S.data.personas.map((p) => '<button class="card" style="text-align:left;cursor:pointer;' + (persona() && p.id === persona().id ? 'border:3px solid var(--accent)' : '') + '" data-a="persona" data-id="' + esc(p.id) + '"><span class="big">' + esc(p.nombre) + '</span><span class="sub">' + esc(p.relacion || '') + (p.ejemplo ? ' · ejemplo' : '') + '</span></button>').join('')
+      + '<div class="card"><span class="h2">Agregar a alguien</span><label class="f">Nombre<input type="text" id="npNombre"></label><label class="f">¿Quién es para vos?<input type="text" id="npRel" placeholder="Ej.: papá"></label><button class="btn" data-a="nuevaPersona">Agregar</button></div>';
+  } else if (s.v === 'quien') {
+    h += sheetHead('¿Quién sos?') + '<span class="sub">En este celular, lo que marques queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
+      + '<div class="chips">' + S.data.miembros.map((m) => '<button' + (m.nombre === quien() ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(m.nombre) + '">' + esc(m.nombre) + (m.rol === 'cuidador' ? ' (cuidadora/or)' : '') + '</button>').join('') + '</div>'
+      + '<div class="card"><span class="h2">Sumar a alguien que ayuda</span><label class="f">Nombre<input type="text" id="nmNombre"></label><label class="f">Rol<select id="nmRol">' + opt('familia', 'Familia', 'familia') + opt('cuidador', 'Cuidador o cuidadora', '') + '</select></label><button class="btn" data-a="nuevoMiembro">Sumar</button></div>';
+  } else if (s.v === 'turno') {
+    const t = s.id ? S.data.turnos.find((x) => x.id === s.id) : null;
+    if (t && !s.edit) {
+      h += sheetHead(t.especialidad || 'Turno') + '<div class="card"><span>' + esc(cap(fechaLarga(t.fecha))) + (t.hora ? ', ' + esc(t.hora) : '') + '</span><span class="sub">' + esc([t.medico, t.institucion].filter(Boolean).join(' · ') || 'Sin médico ni lugar') + '</span><span class="tag' + (t.estado === 'por_pedir' ? ' warn' : '') + '" style="align-self:flex-start">' + ({ por_pedir: 'Falta pedir', pedido: 'Pedido', realizado: 'Realizado' }[t.estado] || t.estado) + '</span>'
+        + (t.resumen ? '<span><b>Cómo le fue:</b> ' + esc(t.resumen) + '</span>' : '') + '<span>' + esc(respTexto(t.responsable)) + (t.acompana ? ' · Acompaña ' + esc(t.acompana) : '') + '</span></div>'
+        + (t.estado !== 'realizado' && validDate(t.fecha) && t.fecha <= hoy() ? '<button class="btn" data-a="contar" data-id="' + esc(t.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button>' : '')
+        + '<button class="btn ghost" data-a="editTurno">Editar</button>';
+    } else {
+      h += sheetHead(t ? 'Editar turno' : 'Cargar un turno', !!t)
+        + '<label class="f">Especialidad<input type="text" id="tEsp" value="' + esc(t ? t.especialidad || '' : '') + '" data-fresh="1" placeholder="Ej.: Cardiología"></label>'
+        + '<label class="f">Médico<input type="text" id="tMed" value="' + esc(t ? t.medico || '' : '') + '" data-fresh="1"></label>'
+        + '<label class="f">Lugar<input type="text" id="tInst" value="' + esc(t ? t.institucion || '' : '') + '" data-fresh="1"></label>'
+        + '<div class="row"><label class="f grow">Fecha<input type="date" id="tFecha" value="' + esc(t ? t.fecha || '' : '') + '" data-fresh="1"></label><label class="f grow">Hora<input type="time" id="tHora" value="' + esc(t ? t.hora || '' : '') + '" data-fresh="1"></label></div>'
+        + '<label class="f">Estado<select id="tEstado">' + opt('pedido', 'Pedido', t ? t.estado : 'pedido') + opt('por_pedir', 'Falta pedir', t ? t.estado : '') + opt('realizado', 'Ya fue', t ? t.estado : '') + '</select></label>'
+        + '<label class="f">¿Quién se encarga?' + respSelect('tResp', t ? t.responsable : '') + '</label>'
+        + '<label class="f">¿Quién acompaña?' + respSelect('tAcomp', t ? t.acompana : '') + '</label>'
+        + '<button class="btn" data-a="guardarTurno">Guardar</button>';
+    }
+  } else if (s.v === 'tarea') {
+    const dias = S.onb.dias || [];
+    h += sheetHead('Agregar una tarea') + '<label class="f">¿Qué hay que hacer?<input type="text" id="taTit" placeholder="Ej.: Enalapril 10 mg"></label>'
+      + '<label class="f">Tipo<select id="taTipo">' + opt('medicamento', 'Remedio', 'medicamento') + opt('ejercicio', 'Ejercicio', '') + opt('control', 'Control (presión, glucemia…)', '') + opt('tramite', 'Trámite', '') + '</select></label>'
+      + '<label class="f">¿Cada cuánto?<select id="taFreq" data-a="freq">' + opt('diaria', 'Todos los días', S.onb.freq || 'diaria') + opt('semanal', 'Algunos días de la semana', S.onb.freq) + opt('mensual', 'Una vez por mes', S.onb.freq) + opt('una_vez', 'Una sola vez', S.onb.freq) + '</select></label>'
+      + (S.onb.freq === 'semanal' ? '<div class="days" role="group" aria-label="Días">' + DIAS_C.map((d, i) => '<button data-a="dia7" data-v="' + i + '" aria-pressed="' + dias.includes(i) + '">' + d + '</button>').join('') + '</div>' : '')
+      + (S.onb.freq === 'mensual' ? '<label class="f">Día del mes<input type="number" id="taDiaMes" min="1" max="31" value="1"></label>' : '')
+      + (S.onb.freq === 'una_vez' ? '<label class="f">Fecha<input type="date" id="taFecha" value="' + hoy() + '"></label>' : '')
+      + '<label class="f">Hora<input type="time" id="taHora"></label><label class="f">Hasta (opcional)<input type="date" id="taHasta"></label>'
+      + '<label class="f">¿A quién le toca?' + respSelect('taResp', quien()) + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
+  } else if (s.v === 'compra') {
+    h += sheetHead('Agregar una compra') + '<label class="f">¿Qué hay que comprar?<input type="text" id="coItem" placeholder="Ej.: Enalapril 10 mg"></label>'
+      + '<label class="f">Tipo<select id="coTipo">' + opt('medicamento', 'Remedio', 'medicamento') + opt('cuidado', 'Ítem de cuidado', '') + '</select></label>'
+      + '<label class="row" style="font-weight:600"><input type="checkbox" id="coReceta" style="width:28px;height:28px"> Necesita receta</label>'
+      + '<label class="f">¿Cada cuántos días se compra?<input type="number" id="coCada" min="1" value="30"></label>'
+      + '<label class="f">¿Quién se encarga?' + respSelect('coResp', quien()) + '</label><button class="btn" data-a="guardarCompra">Guardar</button>';
+  } else if (s.v === 'medico') {
+    h += sheetHead('Agregar un médico') + '<label class="f">Nombre<input type="text" id="meNom" placeholder="Ej.: Dra. Paula Ríos"></label><label class="f">Especialidad<input type="text" id="meEsp"></label><label class="f">Lugar<input type="text" id="meInst"></label><label class="f">Teléfono<input type="tel" id="meTel"></label><button class="btn" data-a="guardarMedico">Guardar</button>';
+  } else if (s.v === 'manual') {
+    h += sheetHead('Cargar a mano') + '<span class="sub">Si preferís no usar el chat.</span>'
+      + [['turno', 'Un turno'], ['tarea', 'Una tarea que se repite'], ['compra', 'Una compra'], ['medico', 'Un médico']].map(([v, l]) => '<button class="btn ghost block" data-a="sheet" data-v="' + v + '">' + l + '</button>').join('');
+  }
+  return h + '</div>';
+}
+const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+
+// ---------- datos de ejemplo ----------
+async function seed() {
+  if (!S.db) { toast('No hay base de datos en esta vista.'); return; }
+  const f = hoy(); const E = { ejemplo: true };
+  if (!S.data.miembros.some((m) => m.nombre === 'Juan')) await add('miembros', { ...E, nombre: 'Juan', rol: 'familia' });
+  if (!S.data.miembros.some((m) => m.nombre === 'Laura')) await add('miembros', { ...E, nombre: 'Laura', rol: 'cuidador' });
+  const pr = await add('personas', { ...E, nombre: 'Rosa', relacion: 'mamá', edad: 78, alergias: ['Penicilina'], enfermedades: ['Hipertensión'], obraSocial: null });
+  if (!pr) return; const pid = pr.id; S.persona = pid; LS.set('persona', pid);
+  const yo = quien() || null;
+  await Promise.all([
+    add('medicos', { ...E, personaId: pid, nombre: 'Dra. Paula Ríos', especialidad: 'Clínica médica', institucion: 'Hospital (ejemplo)', telefono: null }),
+    add('medicos', { ...E, personaId: pid, nombre: 'Dr. Martín Sosa', especialidad: 'Cardiología', institucion: 'Sanatorio (ejemplo)', telefono: null }),
+    add('turnos', { ...E, personaId: pid, especialidad: 'Cardiología', medico: 'Dr. Martín Sosa', institucion: 'Sanatorio (ejemplo)', fecha: addDays(f, 5), hora: '10:30', estado: 'pedido', responsable: 'Juan', acompana: 'Juan' }),
+    add('turnos', { ...E, personaId: pid, especialidad: 'Traumatología', medico: null, institucion: null, fecha: null, hora: null, estado: 'por_pedir', responsable: null, acompana: null }),
+    add('turnos', { ...E, personaId: pid, especialidad: 'Dermatología', medico: 'Dra. Sofía Paz', institucion: null, fecha: addDays(f, -2), hora: '15:00', estado: 'pedido', responsable: yo, acompana: yo }),
+    add('tareas', { ...E, personaId: pid, titulo: 'Enalapril 10 mg', tipo: 'medicamento', frecuencia: 'diaria', hora: '08:00', desde: addDays(f, -7), hasta: null, responsable: 'Laura', activa: true }),
+    add('tareas', { ...E, personaId: pid, titulo: 'Enalapril 10 mg', tipo: 'medicamento', frecuencia: 'diaria', hora: '20:00', desde: addDays(f, -7), hasta: null, responsable: 'Laura', activa: true }),
+    add('tareas', { ...E, personaId: pid, titulo: 'Ejercicios de rodilla', tipo: 'ejercicio', frecuencia: 'diaria', hora: '17:00', desde: addDays(f, -7), hasta: null, responsable: yo, activa: true }),
+    add('tareas', { ...E, personaId: pid, titulo: 'Armar el pastillero de la semana', tipo: 'tramite', frecuencia: 'semanal', dias: [0], hora: '11:00', desde: addDays(f, -7), hasta: null, responsable: 'Juan', activa: true }),
+    add('compras', { ...E, personaId: pid, item: 'Enalapril 10 mg', tipo: 'medicamento', conReceta: true, cadaDias: 30, proximaFecha: addDays(f, 4), responsable: 'Laura', historial: [] }),
+    add('compras', { ...E, personaId: pid, item: 'Protectores descartables', tipo: 'cuidado', conReceta: false, cadaDias: 30, proximaFecha: addDays(f, 9), responsable: yo, historial: [] })
+  ]);
+  toast('Cargamos datos de ejemplo.'); S.view = 'inicio'; location.hash = '#inicio'; render();
+}
+async function borrarEjemplos() {
+  const xs = []; COLS.forEach((c) => S.data[c].forEach((d) => { if (d.ejemplo) xs.push([c, d.id]); }));
+  await Promise.all(xs.map(([c, id]) => del(c, id)));
+  // los registros de tareas de ejemplo también se van
+  const tids = new Set(S.data.tareas.filter((t) => t.ejemplo).map((t) => t.id));
+  await Promise.all(S.data.registros.filter((r) => tids.has(r.tareaId)).map((r) => del('registros', r.id)));
+  S.confirm = null; toast('Borramos los datos de ejemplo.'); render();
+}
+
+// ---------- acciones ----------
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return;
+  const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
+  const f = hoy(); const p = persona();
+  switch (a) {
+    case 'sheet': S.sheet = { v, id: id || null }; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; } render(); window.scrollTo(0, 0); break;
+    case 'cerrar': S.sheet = null; render(); break;
+    case 'persona': S.persona = id; LS.set('persona', id); S.sheet = null; S.chat = null; render(); break;
+    case 'soy': S.quien = v; LS.set('quien', v); S.sheet = null; render(); break;
+    case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } if (!S.data.miembros.some((m) => m.nombre === n)) await add('miembros', { nombre: n, rol: 'familia', uid: S.uid || null }); S.quien = n; LS.set('quien', n); render(); break; }
+    case 'onbPersona': case 'nuevaPersona': {
+      const n = val(a === 'onbPersona' ? 'onbPersona' : 'npNombre'); const r = val(a === 'onbPersona' ? 'onbRelacion' : 'npRel');
+      if (!n) { toast('Escribí el nombre.'); break; }
+      const ref = await add('personas', { nombre: n, relacion: r || null, alergias: [], enfermedades: [], obraSocial: null, edad: null });
+      if (ref) { S.persona = ref.id; LS.set('persona', ref.id); S.sheet = null; S.chat = null; toast('Creamos el perfil de ' + n + '.'); render(); }
+      break;
+    }
+    case 'nuevoMiembro': { const n = val('nmNombre'); if (!n) { toast('Escribí el nombre.'); break; } await add('miembros', { nombre: n, rol: val('nmRol') || 'familia' }); toast('Sumamos a ' + n + '.'); render(); break; }
+    case 'seed': await seed(); break;
+    case 'encargo': if (!quien()) { S.sheet = { v: 'quien' }; render(); break; } await upd(b.dataset.col, id, { responsable: quien() }); toast('Listo, te encargás vos.'); break;
+    case 'ttab': S.turnosTab = v; render(); break;
+    case 'mine': S.mine = !S.mine; render(); break;
+    case 'dia': S.fecha = addDays(S.fecha, Number(v)); render(); break;
+    case 'hecho': {
+      const r = registro(S.fecha, id);
+      if (r) await del('registros', r.id);
+      else { if (!quien()) { S.sheet = { v: 'quien' }; render(); break; } await put('registros', regId(S.fecha, id), { tareaId: id, personaId: p.id, fecha: S.fecha, hechoPor: quien(), hechoPorUid: S.uid || null, hora: nowHM(), hechoEn: new Date().toISOString() }); }
+      break;
+    }
+    case 'comprando': S.onb.comprando = id || null; render(); break;
+    case 'comprado': {
+      const c = S.data.compras.find((x) => x.id === id); if (!c) break;
+      const hist = (Array.isArray(c.historial) ? c.historial : []).concat([{ fecha: f, por: v }]).slice(-12);
+      await upd('compras', id, { historial: hist, proximaFecha: addDays(f, Number(c.cadaDias) || 30) });
+      S.onb.comprando = null; toast('Anotado: lo compró ' + v + '.'); render(); break;
+    }
+    case 'contar': S.sheet = null; newChat(id); S.view = 'cargar'; location.hash = '#cargar'; render(); break;
+    case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
+    case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
+    case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;
+    case 'resp': responder(v, false); break;
+    case 'guardarTodo': await guardarTodo(); break;
+    case 'editTurno': S.sheet.edit = true; render(); break;
+    case 'guardarTurno': {
+      const data = { especialidad: val('tEsp') || null, medico: val('tMed') || null, institucion: val('tInst') || null, fecha: val('tFecha') || null, hora: val('tHora') || null, estado: val('tEstado') || 'pedido', responsable: val('tResp') || null, acompana: val('tAcomp') || null };
+      if (!data.especialidad) { toast('Escribí la especialidad.'); break; }
+      if (data.estado === 'pedido' && !data.fecha) data.estado = 'por_pedir';
+      const r = S.sheet.id ? await upd('turnos', S.sheet.id, data) : await add('turnos', { ...data, personaId: p.id });
+      if (r !== null) { S.sheet = null; toast('Turno guardado.'); render(); }
+      break;
+    }
+    case 'dia7': { const i = Number(v); const d = S.onb.dias || []; S.onb.dias = d.includes(i) ? d.filter((x) => x !== i) : d.concat(i).sort(); render(); break; }
+    case 'guardarTarea': {
+      const fr = val('taFreq') || 'diaria'; const t = val('taTit'); if (!t) { toast('Escribí qué hay que hacer.'); break; }
+      if (fr === 'semanal' && !(S.onb.dias || []).length) { toast('Elegí al menos un día.'); break; }
+      const r = await add('tareas', { personaId: p.id, titulo: t, tipo: val('taTipo') || 'control', frecuencia: fr, dias: fr === 'semanal' ? S.onb.dias : null, diaMes: fr === 'mensual' ? (parseInt(val('taDiaMes'), 10) || 1) : null, fecha: fr === 'una_vez' ? (val('taFecha') || f) : null, hora: val('taHora') || null, desde: f, hasta: val('taHasta') || null, responsable: val('taResp') || null, activa: true });
+      if (r) { S.sheet = null; toast('Tarea guardada.'); render(); }
+      break;
+    }
+    case 'guardarCompra': {
+      const it = val('coItem'); if (!it) { toast('Escribí qué hay que comprar.'); break; }
+      const cd = parseInt(val('coCada'), 10) || 30;
+      const r = await add('compras', { personaId: p.id, item: it, tipo: val('coTipo') || 'medicamento', conReceta: !!(document.getElementById('coReceta') || {}).checked, cadaDias: cd, proximaFecha: addDays(f, cd), responsable: val('coResp') || null, historial: [] });
+      if (r) { S.sheet = null; toast('Compra guardada.'); render(); }
+      break;
+    }
+    case 'guardarMedico': {
+      const n = val('meNom'); if (!n) { toast('Escribí el nombre.'); break; }
+      const r = await add('medicos', { personaId: p.id, nombre: n, especialidad: val('meEsp') || null, institucion: val('meInst') || null, telefono: val('meTel') || null });
+      if (r) { S.sheet = null; toast('Médico guardado.'); render(); }
+      break;
+    }
+    case 'copiar': try { await navigator.clipboard.writeText(v); toast('Copiado.'); } catch (e) { toast(v); } break;
+    case 'copiarTodo': {
+      const o = {}; COLS.forEach((c) => { o[c] = S.data[c]; });
+      try { await navigator.clipboard.writeText(JSON.stringify(o, null, 2)); toast('Copiamos toda la base como JSON.'); } catch (e) { toast('Tu navegador no dejó copiar.'); }
+      break;
+    }
+    case 'confirm': S.confirm = v || null; render(); break;
+    case 'borrarDoc': await del(b.dataset.col, id); S.confirm = null; render(); break;
+    case 'borrarEjemplos': await borrarEjemplos(); break;
+  }
+});
+document.addEventListener('change', (ev) => { if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); } });
+document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches && d.matches('details.col')) S.onb['open_' + d.dataset.col] = d.open; }, true);
+document.addEventListener('keydown', (ev) => { if (ev.target.id === 'chatInput' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(ev.target.value); } });
+document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; });
+
+const VIEWS = ['inicio', 'turnos', 'cargar', 'tareas', 'datos'];
+function route() { const h = location.hash.replace('#', ''); S.view = VIEWS.includes(h) ? h : 'inicio'; S.sheet = null; render(); window.scrollTo(0, 0); if (S.view === 'cargar') scrollEnd(); }
+window.addEventListener('hashchange', route);
+
+// ---------- arranque ----------
+async function init() {
+  route();
+  const use = (n) => (window.claude && typeof window.claude.use === 'function') ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  const [db, user, sample] = await Promise.all([use('db'), use('user'), use('sample')]);
+  S.db = db; S.user = user; S.sample = sample;
+  if (user) { try { S.uid = await user.id(); } catch (e) { S.uid = null; } }
+  if (!db) { S.noDb = true; render(); return; }
+  let pending = COLS.length;
+  COLS.forEach((c) => {
+    db.collection(c).onSnapshot((snap) => {
+      S.data[c] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) S.ready = true; }
+      scheduleRender();
+    }, (err) => { S.dbError = (err && err.code) || 'unavailable'; scheduleRender(); });
+  });
+}
+init();
+})();
+</script>

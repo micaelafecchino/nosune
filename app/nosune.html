@@ -170,7 +170,9 @@ const ICON = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
-  send: '<path d="M4 12 20 4l-6 16-3-7z"/>'
+  send: '<path d="M4 12 20 4l-6 16-3-7z"/>',
+  bag: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>'
 };
 const svg = (name, size = 24, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
 
@@ -207,7 +209,7 @@ async function guard(fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
   catch (e) {
     const code = e && e.code;
-    toast(code === 'quota_exceeded' ? 'La base de datos está llena: borrá datos de prueba en la pestaña Datos.' : code === 'invalid_argument' ? 'No se pudo guardar: hay un dato inválido.' : 'No se pudo guardar. Probá de nuevo.');
+    toast(code === 'quota_exceeded' ? 'La base de datos está llena: borrá datos de prueba desde Ajustes.' : code === 'invalid_argument' ? 'No se pudo guardar: hay un dato inválido.' : 'No se pudo guardar. Probá de nuevo.');
     return null;
   }
 }
@@ -280,7 +282,7 @@ function renderTop() {
     + '<button class="chip-sm" data-a="sheet" data-v="quien">' + (quien() ? 'Sos ' + esc(quien()) : 'Elegí quién sos') + '</button>';
 }
 function renderTabs() {
-  const t = [['inicio', 'Inicio', 'home'], ['turnos', 'Turnos', 'cal'], ['cargar', 'Cargar', 'plus'], ['tareas', 'Tareas', 'check'], ['datos', 'Datos', 'db']];
+  const t = [['inicio', 'Inicio', 'home'], ['turnos', 'Turnos', 'cal'], ['cargar', 'Cargar', 'plus'], ['tareas', 'Tareas', 'check'], ['compras', 'Compras', 'bag']];
   return t.map(([id, label, ic]) => id === 'cargar'
     ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + '</span>' + label + '</a>'
     : '<a href="#' + id + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
@@ -294,7 +296,7 @@ function renderView() {
     case 'turnos': return renderTurnos();
     case 'cargar': return renderCargar();
     case 'tareas': return renderTareas();
-    case 'datos': return renderDatos();
+    case 'compras': return renderCompras();
     default: return renderInicio();
   }
 }
@@ -302,7 +304,7 @@ function renderView() {
 // ---------- primera vez ----------
 function renderOnboarding() {
   const ms = miembros();
-  let h = '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Esta es la versión de prueba. Todo lo que cargues se guarda en una base de datos que podés ver en la pestaña Datos.</span>';
+  let h = '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Esta es la versión de prueba. Todo lo que cargues se guarda en una base de datos y se copia a una planilla de Google Sheets.</span>';
   if (!quien()) {
     h += '<div class="card"><span class="h2">¿Cómo te llamás?</span><span class="sub">Así la familia sabe quién hizo cada cosa.</span>';
     if (ms.length) h += '<div class="chips">' + ms.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O agregá tu nombre:</span>';
@@ -313,7 +315,7 @@ function renderOnboarding() {
       + '<label class="f">¿Quién es para vos?<input type="text" id="onbRelacion" placeholder="Ej.: mamá"></label>'
       + '<button class="btn block" data-a="onbPersona">Crear el perfil</button></div>';
   }
-  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo (una mamá, dos ayudantes, turnos, remedios y compras). Quedan marcados como ejemplo y los podés borrar desde Datos.</span><button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button></div>';
+  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo (una mamá, dos ayudantes, turnos, remedios y compras). Quedan marcados como ejemplo y los podés borrar desde Ajustes (el botón con tu nombre, arriba).</span><button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button></div>';
   return h;
 }
 
@@ -404,8 +406,13 @@ function renderTareas() {
       + '<button class="check" data-a="hecho" data-id="' + esc(t.id) + '" aria-pressed="' + !!r + '" aria-label="' + (r ? 'Desmarcar ' : 'Marcar como hecho: ') + esc(t.titulo) + '">' + (r ? svg('tick', 30, 3) : '') + '</button></div></div>';
   }).join('') : '<p class="empty">' + (S.mine ? 'No tenés tareas este día.' : 'No hay tareas para este día.') + '</p>';
   h += '<button class="dashed" data-a="sheet" data-v="tarea">+ Agregar una tarea que se repite</button>';
+  return h;
+}
+
+// ---------- compras ----------
+function renderCompras() {
+  let h = '<div class="row between"><span class="h1">Compras</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>';
   let cs = comprasOrden(); if (S.mine) cs = cs.filter((c) => esMio(c.responsable));
-  h += '<span class="h1" style="margin-top:10px">Compras</span>';
   h += cs.length ? cs.map((c) => {
     const d = validDate(c.proximaFecha) ? diffDays(c.proximaFecha, hoy()) : null; const urg = d != null && d <= 5;
     const ult = Array.isArray(c.historial) && c.historial.length ? c.historial[c.historial.length - 1] : null;
@@ -417,28 +424,6 @@ function renderTareas() {
     return x + '</div>';
   }).join('') : '<p class="empty">No hay compras recurrentes.</p>';
   h += '<button class="dashed" data-a="sheet" data-v="compra">+ Agregar una compra</button>';
-  return h;
-}
-
-// ---------- datos ----------
-function renderDatos() {
-  const all = []; COLS.forEach((c) => S.data[c].forEach((d) => all.push({ c, d })));
-  all.sort((a, b) => String(b.d.actualizadoEn || '').localeCompare(String(a.d.actualizadoEn || '')));
-  const ej = all.filter((x) => x.d.ejemplo).length;
-  let h = '<span class="h1">Base de datos</span><span class="sub">Así queda guardado lo que cargás: cada colección es una lista de documentos y cada documento es un registro con sus campos. Se actualiza en vivo.</span>';
-  h += '<div class="card"><span class="h2">Últimos cambios</span>' + (all.length ? all.slice(0, 6).map((x) => '<span class="row between"><span class="grow"><code class="path">' + esc(x.c + '/' + x.d.id) + '</code><br><span class="sub">' + esc(x.d.actualizadoPor || '—') + ' · ' + esc(String(x.d.actualizadoEn || '').replace('T', ' ').slice(0, 16)) + '</span></span></span>').join('') : '<span class="sub">Todavía no hay datos.</span>') + '</div>';
-  COLS.forEach((c) => {
-    const docs = S.data[c].slice().sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')));
-    h += '<details class="col"' + (S.onb['open_' + c] ? ' open' : '') + ' data-col="' + c + '"><summary><span class="grow"><b>' + c + '</b><br><span class="sub">' + esc(COL_INFO[c]) + '</span></span><span class="count">' + docs.length + '</span></summary><div class="docs">'
-      + (docs.length ? docs.map((d) => {
-        const body = { ...d }; delete body.id;
-        const confirmando = S.confirm === c + '/' + d.id;
-        return '<div class="doc"><header><code class="path">' + esc(c + '/' + d.id) + '</code>' + (confirmando ? '<span class="row"><button class="chip-sm danger" data-a="borrarDoc" data-col="' + c + '" data-id="' + esc(d.id) + '">Borrar</button><button class="chip-sm" data-a="confirm" data-v="">No</button></span>' : '<button class="chip-sm" data-a="confirm" data-v="' + esc(c + '/' + d.id) + '">Borrar</button>') + '</header><pre>' + esc(JSON.stringify(body, null, 2)) + '</pre></div>';
-      }).join('') : '<p class="sub" style="padding:0 4px">Vacía.</p>') + '</div></details>';
-  });
-  h += '<button class="btn ghost block" data-a="copiarTodo">Copiar todo como JSON</button>';
-  if (ej) h += S.confirm === 'ejemplos' ? '<div class="card warn"><span>¿Borrar los ' + ej + ' registros de ejemplo? Lo que cargaste vos queda.</span><div class="row"><button class="btn dark" data-a="borrarEjemplos">Sí, borrar</button><button class="btn ghost" data-a="confirm" data-v="">Cancelar</button></div></div>' : '<button class="btn ghost block" data-a="confirm" data-v="ejemplos">Borrar datos de ejemplo (' + ej + ')</button>';
-  else h += '<button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button>';
   return h;
 }
 
@@ -468,7 +453,7 @@ function renderCargar() {
     if (m.who === 'found') {
       h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
     } else if (m.who === 'done') {
-      h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span><a class="btn small" href="#datos">Ver cómo quedó en la base de datos</a></div>';
+      h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span>' + (S.cfg && S.cfg.url ? '<a class="btn small" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Ver cómo quedó en la planilla</a>' : '') + '</div>';
     } else {
       h += '<div class="bub ' + (m.who === 'me' ? 'me' : 'bot') + '">' + esc(m.text) + '</div>';
     }
@@ -626,9 +611,9 @@ function renderSheet() {
     h += sheetHead('¿A quién querés ver?') + S.data.personas.map((p) => '<button class="card" style="text-align:left;cursor:pointer;' + (persona() && p.id === persona().id ? 'border:3px solid var(--accent)' : '') + '" data-a="persona" data-id="' + esc(p.id) + '"><span class="big">' + esc(p.nombre) + '</span><span class="sub">' + esc(p.relacion || '') + (p.ejemplo ? ' · ejemplo' : '') + '</span></button>').join('')
       + '<div class="card"><span class="h2">Agregar a alguien</span><label class="f">Nombre<input type="text" id="npNombre"></label><label class="f">¿Quién es para vos?<input type="text" id="npRel" placeholder="Ej.: papá"></label><button class="btn" data-a="nuevaPersona">Agregar</button></div>';
   } else if (s.v === 'quien') {
-    h += sheetHead('¿Quién sos?') + '<span class="sub">En este celular, lo que marques queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
-      + '<div class="chips">' + S.data.miembros.map((m) => '<button' + (m.nombre === quien() ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(m.nombre) + '">' + esc(m.nombre) + (m.rol === 'cuidador' ? ' (cuidadora/or)' : '') + '</button>').join('') + '</div>'
-      + '<div class="card"><span class="h2">Sumar a alguien que ayuda</span><label class="f">Nombre<input type="text" id="nmNombre"></label><label class="f">Rol<select id="nmRol">' + opt('familia', 'Familia', 'familia') + opt('cuidador', 'Cuidador o cuidadora', '') + '</select></label><button class="btn" data-a="nuevoMiembro">Sumar</button></div>';
+    h += sheetHead('Ajustes') + renderBaseCard() + '<span class="h2">¿Quién sos?</span><span class="sub">En este celular, lo que marques queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
+      + '<div class="chips">' + S.data.miembros.map((m) => '<button' + (m.nombre === quien() ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(m.nombre) + '">' + esc(m.nombre) + (m.rol === 'cuidador' ? ' (cuidador/a)' : '') + '</button>').join('') + '</div>'
+      + '<div class="card"><span class="h2">Sumar a alguien que ayuda</span><label class="f">Nombre<input type="text" id="nmNombre"></label><label class="f">Rol<select id="nmRol">' + opt('familia', 'Familia', 'familia') + opt('cuidador', 'Cuidador o cuidadora', '') + '</select></label><button class="btn" data-a="nuevoMiembro">Sumar</button></div>' + renderEjemplosCard();
   } else if (s.v === 'turno') {
     const t = s.id ? S.data.turnos.find((x) => x.id === s.id) : null;
     if (t && !s.edit) {
@@ -673,6 +658,86 @@ function renderSheet() {
 }
 const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
 
+
+// ---------- copia en Google Sheets ----------
+const SHEETS = 'Google Sheets';
+const SHEET_COLS = {
+  personas: ['id', 'nombre', 'relacion', 'edad', 'alergias', 'enfermedades', 'obraSocial', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  miembros: ['id', 'nombre', 'rol', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  turnos: ['id', 'personaId', 'especialidad', 'medico', 'institucion', 'fecha', 'hora', 'estado', 'responsable', 'acompana', 'resumen', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  tareas: ['id', 'personaId', 'titulo', 'tipo', 'frecuencia', 'dias', 'diaMes', 'fecha', 'hora', 'desde', 'hasta', 'responsable', 'activa', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  registros: ['id', 'tareaId', 'personaId', 'fecha', 'hechoPor', 'hora', 'hechoEn'],
+  compras: ['id', 'personaId', 'item', 'tipo', 'conReceta', 'cadaDias', 'proximaFecha', 'responsable', 'historial', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  medicos: ['id', 'personaId', 'nombre', 'especialidad', 'institucion', 'telefono', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+  cargas: ['id', 'personaId', 'texto', 'turnoAsociadoId', 'interpretado', 'pendientes', 'guardados', 'creadoEn', 'actualizadoPor']
+};
+S.sync = { state: 'idle', at: null, msg: '', dirty: false, timer: null };
+function celda(v) {
+  if (v == null) return '';
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'object') return "'" + JSON.stringify(v);
+  return "'" + String(v);
+}
+function filasDe(c) {
+  const docs = S.data[c].slice().sort((a, b) => String(a.creadoEn || a.hechoEn || '').localeCompare(String(b.creadoEn || b.hechoEn || '')));
+  return [SHEET_COLS[c]].concat(docs.map((d) => SHEET_COLS[c].map((k) => celda(d[k]))));
+}
+const hashKey = () => 'sheetHashes.' + (S.cfg && S.cfg.spreadsheetId);
+function programarSync() {
+  if (!S.mcp || !S.cfg || !S.cfg.spreadsheetId || !S.ready) return;
+  clearTimeout(S.sync.timer); S.sync.timer = setTimeout(() => sincronizar(false), 2500);
+}
+async function sincronizar(forzar) {
+  if (!S.mcp || !S.cfg || !S.cfg.spreadsheetId) return;
+  if (S.sync.state === 'syncing') { S.sync.dirty = true; return; }
+  const hashes = forzar ? {} : LS.get(hashKey(), {});
+  const pend = COLS.filter((c) => JSON.stringify(filasDe(c)) !== hashes[c]);
+  if (!pend.length) { S.sync.state = 'ok'; S.sync.at = S.sync.at || nowHM(); scheduleRender(); return; }
+  S.sync.state = 'syncing'; S.sync.msg = ''; scheduleRender();
+  const id = S.cfg.spreadsheetId;
+  try {
+    for (const c of pend) {
+      const filas = filasDe(c);
+      await S.mcp.callTool(SHEETS, 'batch_clear_values', { spreadsheetId: id, ranges: ["'" + c + "'!A1:Z"] });
+      await S.mcp.callTool(SHEETS, 'update_values', { spreadsheetId: id, range: "'" + c + "'!A1", values: filas });
+      hashes[c] = JSON.stringify(filas); LS.set(hashKey(), hashes);
+    }
+    S.sync.state = 'ok'; S.sync.at = nowHM();
+  } catch (e) {
+    const code = e && e.code;
+    S.sync.state = 'error';
+    S.sync.msg = code === 'needs_reauth' ? 'Google Sheets pide que vuelvas a conectarte: claude.ai, Configuración, Conectores.'
+      : code === 'server_not_connected' || code === 'selection_required' ? 'Agregá el conector Google Sheets en claude.ai, Configuración, Conectores.'
+      : code === 'not_in_manifest' ? 'No diste permiso para que la app use Google Sheets. Tocá "Copiar ahora" para que te lo vuelva a pedir.'
+      : code === 'blocked_by_policy' || code === 'approval_required' ? 'Tu cuenta no permite que la app use Google Sheets.'
+      : code === 'tool_error' ? 'Google Sheets rechazó la copia: ' + String((e && e.message) || '').slice(0, 140)
+      : code === 'not_granted' || code === 'capability_disabled' || code === 'capability_removed' ? 'En esta vista la app no puede usar Google Sheets.'
+      : 'No se pudo copiar a la planilla. Se reintenta con el próximo cambio.';
+  }
+  scheduleRender();
+  if (S.sync.dirty) { S.sync.dirty = false; programarSync(); }
+}
+function renderBaseCard() {
+  if (!S.cfg || !S.cfg.url) return '<div class="card"><span class="h2">Base de datos</span><span class="sub">Todavía no hay una planilla configurada.</span></div>';
+  const st = S.sync;
+  const estado = !S.mcp ? 'En esta vista la app no puede escribir en Google Sheets.'
+    : st.state === 'syncing' ? 'Copiando los cambios…'
+    : st.state === 'error' ? st.msg
+    : st.at ? 'Al día. Última copia: ' + st.at + '.' : 'Se copia sola después de cada cambio.';
+  return '<div class="card"><span class="row">' + svg('sheet', 26) + '<span class="h2 grow">Base de datos en Google Sheets</span></span>'
+    + '<span class="sub">Todo lo que cargás se copia a la planilla <b>' + esc(S.cfg.titulo || 'Nosune') + '</b> de tu Drive, con una pestaña por tabla.</span>'
+    + '<span' + (st.state === 'error' ? ' style="color:var(--warn-ink);font-weight:600"' : ' class="sub"') + '>' + esc(estado) + '</span>'
+    + '<a class="btn" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Abrir la planilla</a>'
+    + (S.mcp ? '<button class="btn ghost" data-a="syncAhora"' + (st.state === 'syncing' ? ' disabled' : '') + '>Copiar ahora</button>' : '') + '</div>';
+}
+function renderEjemplosCard() {
+  const ej = []; COLS.forEach((c) => S.data[c].forEach((d) => { if (d.ejemplo) ej.push(d); }));
+  if (!ej.length) return '<div class="card soft"><span class="h2">Datos de ejemplo</span><span>Cargá una familia de ejemplo para probar la app.</span><button class="btn ghost" data-a="seed">Cargar datos de ejemplo</button></div>';
+  return S.confirm === 'ejemplos'
+    ? '<div class="card warn"><span>¿Borrar los ' + ej.length + ' registros de ejemplo? Lo que cargaste vos queda.</span><div class="row"><button class="btn dark" data-a="borrarEjemplos">Sí, borrar</button><button class="btn ghost" data-a="confirm" data-v="">Cancelar</button></div></div>'
+    : '<div class="card soft"><span class="h2">Datos de ejemplo</span><span>Hay ' + ej.length + ' registros de ejemplo.</span><button class="btn ghost" data-a="confirm" data-v="ejemplos">Borrar datos de ejemplo</button></div>';
+}
+
 // ---------- datos de ejemplo ----------
 async function seed() {
   if (!S.db) { toast('No hay base de datos en esta vista.'); return; }
@@ -695,7 +760,7 @@ async function seed() {
     add('compras', { ...E, personaId: pid, item: 'Enalapril 10 mg', tipo: 'medicamento', conReceta: true, cadaDias: 30, proximaFecha: addDays(f, 4), responsable: 'Laura', historial: [] }),
     add('compras', { ...E, personaId: pid, item: 'Protectores descartables', tipo: 'cuidado', conReceta: false, cadaDias: 30, proximaFecha: addDays(f, 9), responsable: yo, historial: [] })
   ]);
-  toast('Cargamos datos de ejemplo.'); S.view = 'inicio'; location.hash = '#inicio'; render();
+  toast('Cargamos datos de ejemplo.'); S.sheet = null; S.view = 'inicio'; location.hash = '#inicio'; render();
 }
 async function borrarEjemplos() {
   const xs = []; COLS.forEach((c) => S.data[c].forEach((d) => { if (d.ejemplo) xs.push([c, d.id]); }));
@@ -715,7 +780,7 @@ document.addEventListener('click', async (ev) => {
     case 'sheet': S.sheet = { v, id: id || null }; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; } render(); window.scrollTo(0, 0); break;
     case 'cerrar': S.sheet = null; render(); break;
     case 'persona': S.persona = id; LS.set('persona', id); S.sheet = null; S.chat = null; render(); break;
-    case 'soy': S.quien = v; LS.set('quien', v); S.sheet = null; render(); break;
+    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'quien')) S.sheet = null; render(); break;
     case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } if (!S.data.miembros.some((m) => m.nombre === n)) await add('miembros', { nombre: n, rol: 'familia', uid: S.uid || null }); S.quien = n; LS.set('quien', n); render(); break; }
     case 'onbPersona': case 'nuevaPersona': {
       const n = val(a === 'onbPersona' ? 'onbPersona' : 'npNombre'); const r = val(a === 'onbPersona' ? 'onbRelacion' : 'npRel');
@@ -788,6 +853,7 @@ document.addEventListener('click', async (ev) => {
     case 'confirm': S.confirm = v || null; render(); break;
     case 'borrarDoc': await del(b.dataset.col, id); S.confirm = null; render(); break;
     case 'borrarEjemplos': await borrarEjemplos(); break;
+    case 'syncAhora': await sincronizar(true); break;
   }
 });
 document.addEventListener('change', (ev) => { if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); } });
@@ -795,7 +861,7 @@ document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches
 document.addEventListener('keydown', (ev) => { if (ev.target.id === 'chatInput' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(ev.target.value); } });
 document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; });
 
-const VIEWS = ['inicio', 'turnos', 'cargar', 'tareas', 'datos'];
+const VIEWS = ['inicio', 'turnos', 'cargar', 'tareas', 'compras'];
 function route() { const h = location.hash.replace('#', ''); S.view = VIEWS.includes(h) ? h : 'inicio'; S.sheet = null; render(); window.scrollTo(0, 0); if (S.view === 'cargar') scrollEnd(); }
 window.addEventListener('hashchange', route);
 
@@ -803,16 +869,17 @@ window.addEventListener('hashchange', route);
 async function init() {
   route();
   const use = (n) => (window.claude && typeof window.claude.use === 'function') ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
-  const [db, user, sample] = await Promise.all([use('db'), use('user'), use('sample')]);
-  S.db = db; S.user = user; S.sample = sample;
+  const [db, user, sample, mcp] = await Promise.all([use('db'), use('user'), use('sample'), use('mcp')]);
+  S.db = db; S.user = user; S.sample = sample; S.mcp = mcp;
   if (user) { try { S.uid = await user.id(); } catch (e) { S.uid = null; } }
   if (!db) { S.noDb = true; render(); return; }
+  db.doc('config/sheets').onSnapshot((d) => { S.cfg = d.exists ? d.data() : null; scheduleRender(); programarSync(); }, () => {});
   let pending = COLS.length;
   COLS.forEach((c) => {
     db.collection(c).onSnapshot((snap) => {
       S.data[c] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) S.ready = true; }
-      scheduleRender();
+      scheduleRender(); programarSync();
     }, (err) => { S.dbError = (err && err.code) || 'unavailable'; scheduleRender(); });
   });
 }

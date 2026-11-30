@@ -67,14 +67,18 @@ El flow de acciones puede ser infinito, así que no lo modelamos caso por caso. 
 
 | Pantalla | Tablas |
 |---|---|
-| Inicio | `tareas` libres primero, `eventos` próximos, `notificaciones` (novedades) |
+| Inicio | `tareas` libres primero, `cargas` para revisar, `eventos` próximos, `notificaciones` (novedades) |
+| Revisar lo que armó la app | `cargas`, `grabaciones`, `eventos.que_dijeron`, `tareas` en estado `propuesta` |
+| Permisos (onboarding) | `consentimientos` |
 | Ficha de emergencia | `pacientes`, `condiciones`, `tratamientos` activos, `paciente_coberturas`, `contactos_emergencia`, `paciente_medicos` |
 | Turnos | `tareas` `sacar_turno` (falta pedir), `eventos`, `evento_para_llevar` |
 | Turnos anteriores | `eventos` realizados, filtrados por `carpeta_eventos` y médico |
-| Consulta | `eventos.que_dijeron`, `tareas` con `origen_evento_id`, `tratamientos`, `documentos` |
+| Consulta | `eventos.que_dijeron`, `grabaciones`, `tareas` con `origen_evento_id`, `tratamientos` (con `reemplaza_tratamiento_id`), `documentos` (vencimiento y validación) |
+| Estudio | `estudios`, el evento de tipo `estudio` (turno), `documentos` (orden y resultado) |
 | Médicos y ficha del médico | `paciente_medicos`, `medicos`, `atenciones`, `instituciones` |
-| Diario | `tareas` recurrentes y únicas del día, `tarea_registros` (quién marcó y a qué hora) |
+| Diario | `tareas` recurrentes y únicas del día, `tarea_registros` (quién marcó, a qué hora, omitida, nota), `notas_parte` ("Cómo estuvo hoy") |
 | Compras | `tareas` `comprar_retirar`, `tarea_registros` |
+| Gastos | `gastos`, `documentos` de tipo `comprobante` |
 | Cargar y chat | `cargas`, `grabaciones` y todo lo que apunta a la carga |
 | Carpeta | `carpetas`, `carpeta_*`, `carpeta_permisos`, eventos de tipo `sesion` |
 | Perfiles, invitar y asignar | `pacientes`, `colaboradores` (permiso y alcance), `colaborador_tipos_tarea_default` |
@@ -83,17 +87,11 @@ El flow de acciones puede ser infinito, así que no lo modelamos caso por caso. 
 
 ## Lo que el modelo guarda y el prototipo todavía no muestra
 
-Hay que sumarlo al prototipo, o aceptar que en el MVP no se usa:
+Desde la v2 del prototipo, casi todo tiene pantalla. Queda:
 
-- Pantalla de consentimientos en el onboarding (obligatoria).
-- Coberturas múltiples con plan y número de afiliado.
-- Vencimiento y validación de documentos (avisos "la receta vence" o "no coincide el plan").
-- El ciclo de un estudio (pedido → con resultado).
-- Cambio de dosis de un remedio.
-- `notas_parte`: "cómo durmió, ánimo" en el diario.
-- Registro "omitida" en una tarea del día.
-- Lista de tareas propuestas por la IA para que las confirme otro colaborador.
-- Pantalla de gastos (hoy solo existe el alta desde Cargar).
+- Cargar y editar coberturas, condiciones y contactos de emergencia (hoy solo se ven en la ficha).
+- Elegir quién ve una carpeta privada (el botón existe, la pantalla no).
+- Elegir de qué se encarga cada colaborador por defecto (`colaborador_tipos_tarea_default`).
 
 ## Dudas abiertas
 

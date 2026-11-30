@@ -1,6 +1,6 @@
 # Nosune · app de prueba
 
-Versión funcional de Nosune para probar en el celular con datos reales de prueba.
+Versión funcional de Nosune para probar en el celular con datos reales de prueba. Usa el modelo de datos de [`db/nosune.dbml`](../db/nosune.dbml): mismas tablas y mismos nombres de campos.
 
 - **Dónde se usa:** https://claude.ai/artifact/3Zq2oer4jEEYjjaNekfZD8 (privada: solo la abre la cuenta dueña y quien ella invite desde *Share*).
 - **Base de datos:** se guarda en la base de la página y se copia sola a la planilla [Nosune · Base de datos (prueba)](https://docs.google.com/spreadsheets/d/1yy6dQ4TNq8SB3J-0k_uNXqwG5ugJ9zZkmJPdKlDD0_I/edit) del Drive de la dueña, con una pestaña por tabla. La app no muestra la base: se mira en la planilla.
@@ -8,26 +8,30 @@ Versión funcional de Nosune para probar en el celular con datos reales de prueb
 
 ## Qué funciona
 
-- **Inicio:** lo que nadie se encargó (con "Me encargo yo"), turnos que ya pasaron sin contar, tareas de hoy, próximo turno y compras por reponer.
-- **Turnos:** próximos, a pedir, anteriores y médicos; carga y edición manual.
-- **Cargar (chat):** se escribe o se dicta con el micrófono del teclado; Claude separa lo que hay (consulta, turnos, tareas, compras, médicos, datos del perfil), pregunta lo que falta y guarda todo junto.
-- **Tareas:** tareas diarias, semanales, mensuales o de una vez, día por día; al marcarlas queda quién y a qué hora.
-- **Compras:** compras recurrentes con "Ya lo compramos" y quién lo compró.
-- **Ajustes** (botón con tu nombre, arriba): estado de la copia en Google Sheets, quién sos en este celular, sumar ayudantes y cargar o borrar datos de ejemplo.
+- **Inicio:** botón de emergencia, lo que nadie se encargó (con "Me encargo yo" o elegir a otra persona), turnos que ya pasaron sin contar, tareas de hoy, próximo turno con lo que hay que hacer antes y compras que tocan pronto.
+- **Ficha de emergencia:** edad, grupo sanguíneo, alergias, enfermedades, remedios que toma, coberturas, a quién llamar (con botón para llamar) y médico de cabecera. Se edita desde la misma ficha.
+- **Turnos:**
+  - "Falta pedir": turnos y estudios sin fecha, con "Ya tiene turno: cargarlo", que crea el turno y da por hecha la tarea.
+  - Turnos pedidos, anteriores y la lista de médicos del paciente (de cabecera, teléfono y nota privada de la familia).
+  - El detalle de cada turno muestra qué salió de él: remedios, estudios y tareas.
+- **Cargar (chat):** se escribe o se dicta con el micrófono del teclado. Claude separa lo que hay (cómo le fue, turnos, turnos a pedir, estudios, remedios y cambios de dosis, tareas, compras, médicos, alergias, gastos y cómo está), pregunta lo que falta y guarda todo junto. "Cargar a mano" queda como respaldo.
+- **Tareas:** remedios, controles, ejercicios y otras tareas del día, con varias horas por día. Al marcar queda quién y a qué hora; se puede anotar el valor de un control ("130/80") o que algo no se hizo y por qué. Abajo, "Cómo estuvo hoy".
+- **Compras:** compras que se repiten cada N días, con "Ya lo compramos", quién lo compró y, si se quiere, cuánto salió. Pestaña **Gastos** con el total del mes y cuánto puso cada uno.
+- **Ajustes** (botón con tu nombre, arriba): copia en Google Sheets, quién sos en este celular, quién ayuda con el paciente (vínculo, qué ve y qué puede hacer) y datos de ejemplo.
 
-## Modelo de datos
+## Cómo usa el modelo
 
-| Colección | Qué guarda |
-|---|---|
-| `personas` | Perfiles de quienes se cuidan: nombre, relación, edad, alergias, enfermedades, obra social |
-| `miembros` | Quienes ayudan: nombre y rol (familia o cuidador) |
-| `turnos` | Especialidad, médico, lugar, fecha, hora, estado (`por_pedir`, `pedido`, `realizado`), responsable, acompañante y resumen de cómo le fue |
-| `tareas` | Título, tipo, frecuencia (`diaria`, `semanal`, `mensual`, `una_vez`), días, hora, desde/hasta y responsable |
-| `registros` | Una por tarea hecha en un día (`<fecha>_<tarea>`): quién la marcó y a qué hora |
-| `compras` | Ítem, tipo, receta, cada cuántos días, próxima fecha, responsable e historial de compras |
-| `medicos` | Nombre, especialidad, lugar y teléfono |
-| `cargas` | Lo que se contó en el chat, lo que Claude entendió y cuánto se guardó |
+- Cada tabla del `.dbml` que la app usa es una colección con el mismo nombre: `pacientes`, `colaboradores`, `condiciones`, `contactos_emergencia`, `entidades_cobertura`, `planes`, `paciente_coberturas`, `especialidades`, `medicos`, `instituciones`, `paciente_medicos`, `eventos`, `estudios`, `tratamientos`, `tareas`, `tarea_registros`, `notas_parte`, `cargas` y `gastos`.
+- **Regla de origen:** toda tarea guarda de dónde salió (`origen_evento_id`, `origen_tratamiento_id` o `origen_carga_id`). Lo que se carga a mano también crea una `carga` con canal `formulario`.
+- **Recurrencia:** `tareas.regla_recurrencia` usa formato RRULE (por ejemplo `FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0`). Cada ocurrencia marcada es una fila de `tarea_registros`.
+- **Compras:** tareas `comprar_retirar` con `FREQ=DAILY;INTERVAL=30`. La próxima fecha es la última compra registrada más el intervalo.
+- **Catálogos compartidos** (médicos, instituciones, especialidades, coberturas): se buscan por nombre y, si no existen, se crean.
 
-Todos los documentos llevan `creadoEn`, `actualizadoEn` y `actualizadoPor`. La colección `config` (documento `sheets`) guarda qué planilla usar.
+### Diferencias con el modelo, a propósito de la prueba
 
-En la planilla, cada pestaña tiene una fila por documento; los textos van con apóstrofo adelante para que Sheets no los convierta en números o fechas, y las listas (alergias, historial) se guardan como JSON.
+- No hay tabla `usuarios`: `created_by` guarda el id de la cuenta de Claude, y los campos `*_por` (`registrado_por`, `completada_por`, `confirmada_por`) guardan el id del **colaborador**, porque en la prueba una misma cuenta hace de varias personas de la familia.
+- Los permisos (`permiso`, `alcance`, `carpeta_permisos`) se guardan pero la app todavía no los aplica: todos ven todo.
+- No están en la app: carpetas, documentos y archivos (fotos), grabaciones de audio, atenciones, consentimientos, notificaciones y auditoría. Tampoco se cifran el DNI ni el número de afiliado.
+- Todos los documentos llevan además `ejemplo` (si es dato de ejemplo), `created_at`, `updated_at` y `updated_by`. La colección `config` (documento `sheets`) guarda qué planilla usar.
+
+En la planilla, cada pestaña tiene una fila por documento. Los textos van con apóstrofo adelante para que Sheets no los convierta en números o fechas, y las listas se guardan como JSON.

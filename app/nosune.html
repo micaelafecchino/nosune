@@ -176,76 +176,225 @@ const ICON = {
 };
 const svg = (name, size = 24, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
 
-// ---------- estado ----------
-const COLS = ['personas', 'miembros', 'turnos', 'tareas', 'registros', 'compras', 'medicos', 'cargas'];
-const COL_INFO = {
-  personas: 'Las personas que se cuidan (perfiles)',
-  miembros: 'Quienes ayudan: familia y cuidadores',
-  turnos: 'Turnos médicos: a pedir, pedidos y realizados',
-  tareas: 'Tareas que se repiten (remedios, ejercicios, controles)',
-  registros: 'Cada vez que alguien marca una tarea como hecha',
-  compras: 'Compras recurrentes (remedios, ítems de cuidado)',
-  medicos: 'Fichas de los médicos',
-  cargas: 'Lo que se contó en el chat y lo que Claude entendió'
+ICON.alert = '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>';
+ICON.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>';
+
+// ---------- modelo ----------
+// Las colecciones y los campos son los de db/nosune.dbml (mismos nombres).
+const COLS = ['pacientes', 'colaboradores', 'condiciones', 'contactos_emergencia', 'entidades_cobertura', 'planes', 'paciente_coberturas',
+  'especialidades', 'medicos', 'instituciones', 'paciente_medicos', 'eventos', 'estudios', 'tratamientos',
+  'tareas', 'tarea_registros', 'notas_parte', 'cargas', 'gastos'];
+const FIELDS = {
+  pacientes: ['nombre', 'apellido', 'fecha_nacimiento', 'grupo_sanguineo', 'zona', 'telefono', 'email'],
+  colaboradores: ['paciente_id', 'usuario_id', 'nombre', 'vinculo', 'permiso', 'alcance', 'estado', 'invitado_por'],
+  condiciones: ['paciente_id', 'tipo', 'nombre', 'detalle', 'carpeta_id', 'activa'],
+  contactos_emergencia: ['paciente_id', 'colaborador_id', 'nombre', 'vinculo', 'telefono', 'nota', 'orden'],
+  entidades_cobertura: ['nombre', 'tipo', 'codigo_sss'],
+  planes: ['entidad_id', 'nombre'],
+  paciente_coberturas: ['paciente_id', 'plan_id', 'nro_afiliado', 'es_principal', 'vigente'],
+  especialidades: ['nombre'],
+  medicos: ['nombre', 'apellido', 'matricula_nacional', 'email', 'telefono_institucional', 'fuente', 'estado_verificacion'],
+  instituciones: ['nombre', 'direccion', 'localidad', 'telefono', 'fuente', 'estado_verificacion'],
+  paciente_medicos: ['paciente_id', 'medico_id', 'especialidad_id', 'institucion_id', 'es_cabecera', 'nota'],
+  eventos: ['paciente_id', 'tipo', 'estado', 'fecha_hora', 'modalidad', 'medico_id', 'especialidad_id', 'institucion_id', 'acompanante_colaborador_id', 'motivo', 'indicaciones', 'que_dijeron', 'estudio_id', 'tratamiento_id', 'sesion_numero', 'origen_tarea_id', 'carga_id'],
+  estudios: ['paciente_id', 'nombre', 'estado', 'evento_pedido_id', 'medico_solicitante_id', 'fecha_realizado', 'carga_id'],
+  tratamientos: ['paciente_id', 'tipo', 'evento_id', 'medicamento', 'dosis', 'frecuencia', 'sesiones_total', 'motivo', 'fecha_inicio', 'fecha_fin', 'activo', 'reemplaza_tratamiento_id', 'carga_id'],
+  tareas: ['paciente_id', 'tipo', 'modo', 'titulo', 'descripcion', 'estado', 'responsable_colaborador_id', 'vence_at', 'regla_recurrencia', 'recurrencia_desde', 'recurrencia_hasta', 'origen_evento_id', 'origen_documento_id', 'origen_tratamiento_id', 'origen_carga_id', 'estudio_id', 'especialidad_id', 'medico_id', 'institucion_id', 'confirmada_por', 'confirmada_at', 'completada_por', 'completada_at'],
+  tarea_registros: ['tarea_id', 'fecha_programada', 'estado', 'registrado_por', 'registrado_at', 'nota'],
+  notas_parte: ['paciente_id', 'autor_colaborador_id', 'fecha', 'texto'],
+  cargas: ['paciente_id', 'colaborador_id', 'tipo', 'canal', 'evento_id', 'texto', 'preguntas', 'estado', 'confirmada_at'],
+  gastos: ['paciente_id', 'fecha', 'monto', 'moneda', 'categoria', 'concepto', 'lugar', 'pagado_por_colaborador_id', 'comprobante_documento_id', 'tarea_id', 'evento_id', 'carga_id']
 };
+const META = ['ejemplo', 'created_at', 'created_by', 'updated_at', 'updated_by'];
+const VINCULOS = { hijo_a: 'Hijo o hija', pareja: 'Pareja', hermano_a: 'Hermano o hermana', nieto_a: 'Nieto o nieta', otro_familiar: 'Otro familiar', cuidadora: 'Cuidador o cuidadora', amigo_a: 'Amigo o amiga', titular: 'Es la misma persona', otro: 'Otro' };
+const ALCANCES = { todo: 'Ve y cambia todo', solo_tareas: 'Solo tareas y compras (no ve la historia clínica)' };
+const PERMISOS = { admin: 'Administra: puede invitar', editor: 'Carga y edita', lector: 'Solo mira' };
+const TIPO_EVENTO = { consulta: 'Consulta', estudio: 'Estudio', sesion: 'Sesión', guardia: 'Guardia', internacion: 'Internación', otro: 'Turno' };
+const TIPO_TAREA = { dar_remedio: 'Remedio', tomar_control: 'Control (presión, glucemia, peso)', actividad: 'Ejercicio o actividad', tramite_prepaga: 'Trámite con la cobertura', otra: 'Otra cosa' };
+const CATEGORIAS = { remedios: 'Remedios', consultas: 'Consultas', estudios: 'Estudios', cuidado: 'Cuidado', traslados: 'Traslados', otro: 'Otro' };
+const COBERTURAS = { pami: 'PAMI', obra_social: 'Obra social', prepaga: 'Prepaga', otra: 'Otra' };
+
 const S = {
   data: Object.fromEntries(COLS.map((c) => [c, []])),
   loaded: new Set(), db: null, user: null, uid: null, sample: null, ready: false, noDb: false, dbError: null,
-  view: 'inicio', fecha: hoy(), mine: false, turnosTab: 'proximos',
-  quien: LS.get('quien', ''), persona: LS.get('persona', ''),
-  chat: null, sheet: null, toastT: null, confirm: null, onb: {}
+  view: 'inicio', fecha: hoy(), mine: false, turnosTab: 'proximos', comprasTab: 'comprar',
+  quien: LS.get('quien', ''), paciente: LS.get('paciente', ''),
+  chat: null, sheet: null, toastT: null, confirm: null, onb: {}, pend: {}
 };
-const persona = () => S.data.personas.find((p) => p.id === S.persona) || S.data.personas[0] || null;
-const delPersona = (arr) => { const p = persona(); return p ? arr.filter((x) => x.personaId === p.id) : []; };
-const miembros = () => S.data.miembros.map((m) => m.nombre).filter(Boolean);
+
+// ---------- lectura ----------
+const paciente = () => S.data.pacientes.find((p) => p.id === S.paciente) || S.data.pacientes[0] || null;
+const delPac = (col) => { const p = paciente(); return p ? S.data[col].filter((x) => x.paciente_id === p.id) : []; };
+const byId = (col, id) => (id ? S.data[col].find((x) => x.id === id) || null : null);
+const norm = (s) => String(s || '').trim().toLowerCase();
 const quien = () => S.quien || '';
-const esMio = (resp) => !!resp && !!quien() && resp === quien();
-const respTexto = (r) => !r ? 'Nadie se encarga todavía' : (esMio(r) ? 'Te toca a vos' : 'Le toca a ' + r);
+const colabs = () => delPac('colaboradores');
+const yo = () => { const q = quien(); return q ? colabs().find((c) => norm(c.nombre) === norm(q)) || null : null; };
+const nombreColab = (id) => { const c = byId('colaboradores', id); return c ? c.nombre : null; };
+const esMio = (cid) => !!cid && !!yo() && cid === yo().id;
+const respTexto = (cid) => !cid ? 'Nadie se encarga todavía' : esMio(cid) ? 'Te toca a vos' : 'Le toca a ' + (nombreColab(cid) || 'alguien');
+const nomMedico = (m) => (m ? [m.nombre, m.apellido].filter(Boolean).join(' ') : null);
+const nomEsp = (id) => (byId('especialidades', id) || {}).nombre || null;
+const nomInst = (id) => (byId('instituciones', id) || {}).nombre || null;
+const nombrePac = (p) => [p.nombre, p.apellido].filter(Boolean).join(' ');
+const fechaDe = (fh) => String(fh || '').slice(0, 10);
+const horaDe = (fh) => { const m = String(fh || '').match(/T(\d{2}:\d{2})/); return m ? m[1] : ''; };
+const fh = (f, h) => f + (h ? 'T' + h : '');
+const plata = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+function edad(fn) {
+  if (!validDate(fn)) return null;
+  const d = parseISO(fn), n = new Date(); let a = n.getFullYear() - d.getFullYear();
+  if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--;
+  return a;
+}
 
 // ---------- escritura ----------
-function stamp(o) { return { ...o, actualizadoEn: new Date().toISOString(), actualizadoPor: quien() || 'Sin nombre', actualizadoPorUid: S.uid || null }; }
+function stamp(o) { return { ...o, updated_at: new Date().toISOString(), updated_by: quien() || 'Sin nombre' }; }
 async function guard(fn, okMsg) {
   if (!S.db) { toast('No hay base de datos en esta vista.'); return null; }
-  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r === undefined ? true : r; }
   catch (e) {
     const code = e && e.code;
     toast(code === 'quota_exceeded' ? 'La base de datos está llena: borrá datos de prueba desde Ajustes.' : code === 'invalid_argument' ? 'No se pudo guardar: hay un dato inválido.' : 'No se pudo guardar. Probá de nuevo.');
     return null;
   }
 }
-const add = (col, o) => guard(() => S.db.collection(col).add(stamp({ ...o, creadoEn: new Date().toISOString() })));
+// created_by guarda el id de la cuenta de Claude de quien carga (en el modelo, usuarios.id).
+const add = (col, o) => guard(() => S.db.collection(col).add(stamp({ ...o, created_at: new Date().toISOString(), created_by: S.uid || null })));
 const upd = (col, id, o) => guard(() => S.db.doc(col + '/' + id).update(stamp(o)));
 const put = (col, id, o) => guard(() => S.db.doc(col + '/' + id).set(stamp(o)));
 const del = (col, id) => guard(() => S.db.doc(col + '/' + id).delete());
+const once = (k, fn) => { if (!S.pend[k]) S.pend[k] = fn(); return S.pend[k]; };
 
-// ---------- reglas ----------
-function tareaToca(t, f) {
-  if (t.activa === false) return false;
-  if (t.desde && f < t.desde) return false;
-  if (t.hasta && f > t.hasta) return false;
-  const d = parseISO(f);
-  switch (t.frecuencia) {
-    case 'semanal': return Array.isArray(t.dias) && t.dias.map(Number).includes(d.getDay());
-    case 'mensual': return Number(t.diaMes || 1) === d.getDate();
-    case 'una_vez': return t.fecha === f;
-    default: return true;
+// Catálogos compartidos: se busca por nombre y, si no está, se crea.
+async function asegurar(col, nombre, extra) {
+  nombre = String(nombre || '').trim(); if (!nombre) return null;
+  const ex = S.data[col].find((x) => norm(x.nombre) === norm(nombre)); if (ex) return ex.id;
+  return once(col + '|' + norm(nombre), () => add(col, { nombre, ...(extra || {}) }).then((r) => (r ? r.id : null)));
+}
+const asegurarInst = (n, extra) => asegurar('instituciones', n, { fuente: 'usuario', estado_verificacion: 'sin_verificar', ...(extra || {}) });
+function partirNombre(n) { const w = String(n || '').trim().split(/\s+/); return w.length < 2 ? { nombre: w[0] || '', apellido: null } : { nombre: w.slice(0, -1).join(' '), apellido: w[w.length - 1] }; }
+async function asegurarMedico(nombreCompleto, o = {}) {
+  const n = String(nombreCompleto || '').trim(); if (!n) return null;
+  const ex = S.data.medicos.find((x) => norm(nomMedico(x)) === norm(n));
+  const mid = ex ? ex.id : await once('medicos|' + norm(n), () => add('medicos', { ...partirNombre(n), telefono_institucional: o.telefono || null, email: null, matricula_nacional: null, fuente: 'usuario', estado_verificacion: 'sin_verificar', ...(o.extra || {}) }).then((r) => (r ? r.id : null)));
+  if (!mid) return null;
+  const p = paciente();
+  if (!S.data.paciente_medicos.some((x) => x.paciente_id === p.id && x.medico_id === mid)) {
+    const espId = o.especialidad_id || await asegurar('especialidades', o.especialidad);
+    const instId = o.institucion_id || await asegurarInst(o.institucion);
+    await once('pm|' + p.id + '|' + mid, () => add('paciente_medicos', { paciente_id: p.id, medico_id: mid, especialidad_id: espId, institucion_id: instId, es_cabecera: !!o.cabecera, nota: o.nota || null, ...(o.extra || {}) }));
   }
+  return mid;
+}
+async function colabId(nombre) {
+  let n = String(nombre || '').trim(); if (!n || /^nadie/i.test(n)) return null;
+  if (/^(yo|vos)$/i.test(n)) n = quien(); if (!n) return null;
+  const p = paciente(); const c = colabs().find((x) => norm(x.nombre) === norm(n)); if (c) return c.id;
+  return once('col|' + p.id + '|' + norm(n), () => add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: n, vinculo: 'otro', permiso: 'editor', alcance: 'todo', estado: 'pendiente', invitado_por: S.uid || null }).then((r) => (r ? r.id : null)));
+}
+const yoId = async () => (yo() ? yo().id : colabId(quien()));
+// Toda carga (chat o formulario) queda registrada; lo que se crea apunta a ella.
+async function nuevaCarga(tipo, canal, texto, extra) {
+  const p = paciente(); const r = await add('cargas', { paciente_id: p.id, colaborador_id: await yoId(), tipo, canal, evento_id: null, texto: texto || null, preguntas: null, estado: 'confirmada', confirmada_at: new Date().toISOString(), ...(extra || {}) });
+  return r ? r.id : null;
+}
+async function crearTarea(o) {
+  const p = o.paciente_id ? { id: o.paciente_id } : paciente(); const resp = o.responsable_colaborador_id || null; const me = o.confirmada_por || await yoId();
+  return add('tareas', {
+    tipo: o.tipo, modo: o.modo || 'unica', titulo: o.titulo, descripcion: o.descripcion || null,
+    estado: resp ? 'tomada' : 'libre', responsable_colaborador_id: resp, vence_at: o.vence_at || null,
+    regla_recurrencia: o.regla_recurrencia || null, recurrencia_desde: o.recurrencia_desde || null, recurrencia_hasta: o.recurrencia_hasta || null,
+    origen_evento_id: o.origen_evento_id || null, origen_documento_id: null, origen_tratamiento_id: o.origen_tratamiento_id || null, origen_carga_id: o.origen_carga_id || null,
+    estudio_id: o.estudio_id || null, especialidad_id: o.especialidad_id || null, medico_id: o.medico_id || null, institucion_id: o.institucion_id || null,
+    confirmada_por: me, confirmada_at: new Date().toISOString(), completada_por: null, completada_at: null, ...(o.extra || {}), paciente_id: p.id
+  });
+}
+async function crearEvento(o) {
+  const p = o.paciente_id ? { id: o.paciente_id } : paciente();
+  return add('eventos', {
+    paciente_id: p.id, tipo: o.tipo || 'consulta', estado: o.estado || 'agendado', fecha_hora: o.fecha_hora || hoy(), modalidad: 'presencial',
+    medico_id: o.medico_id || null, especialidad_id: o.especialidad_id || null, institucion_id: o.institucion_id || null, acompanante_colaborador_id: o.acompanante || null,
+    motivo: o.motivo || null, indicaciones: o.indicaciones || null, que_dijeron: o.que_dijeron || null, estudio_id: o.estudio_id || null,
+    tratamiento_id: null, sesion_numero: null, origen_tarea_id: o.origen_tarea_id || null, carga_id: o.carga_id || null, ...(o.extra || {})
+  });
+}
+
+// ---------- recurrencia (RRULE) ----------
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+function regla({ freq, dias, diaMes, horas, cada }) {
+  const p = [];
+  if (freq === 'semanal') p.push('FREQ=WEEKLY', 'BYDAY=' + (dias || []).map((i) => BYDAY[i]).join(','));
+  else if (freq === 'mensual') p.push('FREQ=MONTHLY', 'BYMONTHDAY=' + (diaMes || 1));
+  else { p.push('FREQ=DAILY'); if (cada > 1) p.push('INTERVAL=' + cada); }
+  const hs = (horas || []).filter((h) => /^\d{2}:\d{2}$/.test(h));
+  if (hs.length) { p.push('BYHOUR=' + hs.map((h) => +h.slice(0, 2)).join(',')); p.push('BYMINUTE=' + (+hs[0].slice(3))); }
+  return p.join(';');
+}
+function parseRegla(s) {
+  const o = { freq: 'DAILY', interval: 1, byday: [], bymonthday: null, horas: [] }; const kv = {};
+  String(s || '').split(';').forEach((x) => { const [k, v] = x.split('='); if (k) kv[k.trim().toUpperCase()] = (v || '').trim(); });
+  if (kv.FREQ) o.freq = kv.FREQ;
+  if (kv.INTERVAL) o.interval = Math.max(1, parseInt(kv.INTERVAL, 10) || 1);
+  if (kv.BYDAY) o.byday = kv.BYDAY.split(',').map((d) => BYDAY.indexOf(d.slice(-2))).filter((i) => i >= 0);
+  if (kv.BYMONTHDAY) o.bymonthday = parseInt(kv.BYMONTHDAY, 10) || 1;
+  const hs = kv.BYHOUR ? kv.BYHOUR.split(',').map(Number).filter((n) => n >= 0 && n < 24) : [];
+  const ms = kv.BYMINUTE ? kv.BYMINUTE.split(',').map(Number) : [0];
+  hs.forEach((h) => ms.forEach((m) => o.horas.push(z2(h) + ':' + z2(m))));
+  o.horas.sort(); return o;
+}
+function tocaEl(t, f) {
+  if (t.modo === 'unica') return fechaDe(t.vence_at) === f;
+  if (t.recurrencia_desde && f < t.recurrencia_desde) return false;
+  if (t.recurrencia_hasta && f > t.recurrencia_hasta) return false;
+  const r = parseRegla(t.regla_recurrencia); const d = parseISO(f);
+  if (r.freq === 'WEEKLY') return r.byday.includes(d.getDay());
+  if (r.freq === 'MONTHLY') return (r.bymonthday || 1) === d.getDate();
+  if (r.interval > 1) return diffDays(f, t.recurrencia_desde || f) % r.interval === 0;
+  return true;
 }
 function freqTexto(t) {
-  if (t.frecuencia === 'semanal') return 'Cada ' + (t.dias || []).map((i) => DIAS[i]).join(' y ');
-  if (t.frecuencia === 'mensual') return 'El día ' + (t.diaMes || 1) + ' de cada mes';
-  if (t.frecuencia === 'una_vez') return 'Una sola vez';
-  return 'Todos los días';
+  if (t.modo === 'unica') return 'Una sola vez' + (horaDe(t.vence_at) ? ' · ' + horaDe(t.vence_at) : '');
+  const r = parseRegla(t.regla_recurrencia); const hs = r.horas.length ? ' · ' + r.horas.join(' y ') : '';
+  if (r.freq === 'WEEKLY') return 'Cada ' + r.byday.map((i) => DIAS[i]).join(' y ') + hs;
+  if (r.freq === 'MONTHLY') return 'El día ' + (r.bymonthday || 1) + ' de cada mes' + hs;
+  if (r.interval > 1) return 'Cada ' + r.interval + ' días';
+  return 'Todos los días' + hs;
 }
-const regId = (f, tid) => f + '_' + tid;
-const registro = (f, tid) => S.data.registros.find((r) => r.id === regId(f, tid));
-function tareasDelDia(f) { return delPersona(S.data.tareas).filter((t) => tareaToca(t, f)).sort((a, b) => String(a.hora || '99').localeCompare(String(b.hora || '99'))); }
-function turnosOrden() { return delPersona(S.data.turnos).slice().sort((a, b) => String(a.fecha || '9999').localeCompare(String(b.fecha || '9999'))); }
-const turnosPorPedir = () => turnosOrden().filter((t) => t.estado === 'por_pedir');
-const turnosProximos = () => turnosOrden().filter((t) => t.estado === 'pedido' && validDate(t.fecha) && t.fecha >= hoy());
-const turnosSinContar = () => turnosOrden().filter((t) => t.estado === 'pedido' && validDate(t.fecha) && t.fecha < hoy());
-const turnosRealizados = () => turnosOrden().filter((t) => t.estado === 'realizado').reverse();
-function comprasOrden() { return delPersona(S.data.compras).slice().sort((a, b) => String(a.proximaFecha || '9999').localeCompare(String(b.proximaFecha || '9999'))); }
+const activa = (t) => t.estado === 'libre' || t.estado === 'tomada';
+const DIARIO = ['dar_remedio', 'tomar_control', 'actividad', 'tramite_prepaga', 'otra'];
+function ocurrencias(f) {
+  const out = [];
+  delPac('tareas').filter((t) => DIARIO.includes(t.tipo) && (activa(t) || (t.modo === 'unica' && t.estado === 'hecha')) && tocaEl(t, f)).forEach((t) => {
+    const hs = t.modo === 'unica' ? [horaDe(t.vence_at)] : parseRegla(t.regla_recurrencia).horas;
+    (hs.length ? hs : ['']).forEach((h) => out.push({ t, hora: h, fp: f + 'T' + (h || '00:00') }));
+  });
+  return out.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+}
+const regId = (tid, fp) => tid + '_' + String(fp).replace(/[-:T]/g, '');
+const registro = (tid, fp) => S.data.tarea_registros.find((r) => r.id === regId(tid, fp)) || null;
+const hechaOc = (o) => (o.t.modo === 'unica' ? (o.t.estado === 'hecha' ? { estado: 'hecha', registrado_por: o.t.completada_por, registrado_at: o.t.completada_at } : null) : registro(o.t.id, o.fp));
+
+// ---------- turnos, estudios, compras ----------
+const eventosPac = () => delPac('eventos').filter((e) => e.estado !== 'cancelado').sort((a, b) => String(a.fecha_hora || '9999').localeCompare(String(b.fecha_hora || '9999')));
+const proximos = () => eventosPac().filter((e) => e.estado === 'agendado' && fechaDe(e.fecha_hora) >= hoy());
+const sinContar = () => eventosPac().filter((e) => e.estado === 'agendado' && validDate(fechaDe(e.fecha_hora)) && fechaDe(e.fecha_hora) < hoy());
+const realizados = () => eventosPac().filter((e) => e.estado === 'realizado').reverse();
+const aPedir = () => delPac('tareas').filter((t) => (t.tipo === 'sacar_turno' || t.tipo === 'hacer_estudio') && activa(t));
+function tituloEvento(e) {
+  if (e.tipo === 'estudio') return (byId('estudios', e.estudio_id) || {}).nombre || nomEsp(e.especialidad_id) || 'Estudio';
+  return nomEsp(e.especialidad_id) || TIPO_EVENTO[e.tipo] || 'Turno';
+}
+function compras() {
+  return delPac('tareas').filter((t) => t.tipo === 'comprar_retirar' && activa(t)).map((t) => {
+    const n = parseRegla(t.regla_recurrencia).interval || 30;
+    const regs = S.data.tarea_registros.filter((x) => x.tarea_id === t.id && x.estado === 'hecha').sort((a, b) => String(a.fecha_programada).localeCompare(String(b.fecha_programada)));
+    const ult = regs[regs.length - 1] || null;
+    const prox = t.modo === 'unica' ? fechaDe(t.vence_at) : ult ? addDays(fechaDe(ult.fecha_programada), n) : (t.recurrencia_desde || hoy());
+    return { t, n, ult, prox };
+  }).sort((a, b) => a.prox.localeCompare(b.prox));
+}
+const cuandoComprar = (d) => d < 0 ? 'Se pasó hace ' + (-d) + (d === -1 ? ' día' : ' días') : d === 0 ? 'Hay que comprarlo hoy' : 'Hay que comprarlo en ' + d + (d === 1 ? ' día' : ' días');
 
 // ---------- render ----------
 let rq = false;
@@ -264,7 +413,7 @@ function render() {
     document.getElementById('top').innerHTML = renderTop();
     document.getElementById('view').innerHTML = renderView();
     document.getElementById('tabs').innerHTML = renderTabs();
-    document.getElementById('composer').innerHTML = S.view === 'cargar' && persona() ? renderComposer() : '';
+    document.getElementById('composer').innerHTML = S.view === 'cargar' && paciente() && quien() ? renderComposer() : '';
     document.getElementById('sheet').innerHTML = S.sheet ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
   });
   document.body.style.overflow = S.sheet ? 'hidden' : '';
@@ -274,12 +423,11 @@ function toast(msg) {
   el.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
   clearTimeout(S.toastT); S.toastT = setTimeout(() => { el.innerHTML = ''; }, 3200);
 }
-
 function renderTop() {
-  const p = persona();
+  const p = paciente();
   if (!p) return '<span class="h2">Nosune</span>';
-  return '<button class="chip" data-a="sheet" data-v="personas" aria-label="Cambiar de persona"><span class="av">' + esc((p.nombre || '?').charAt(0).toUpperCase()) + '</span><span class="t">' + esc(p.nombre) + (p.relacion ? ' · ' + esc(p.relacion) : '') + '</span></button>'
-    + '<button class="chip-sm" data-a="sheet" data-v="quien">' + (quien() ? 'Sos ' + esc(quien()) : 'Elegí quién sos') + '</button>';
+  return '<button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de paciente"><span class="av">' + esc((p.nombre || '?').charAt(0).toUpperCase()) + '</span><span class="t">' + esc(nombrePac(p)) + '</span></button>'
+    + '<button class="chip-sm" data-a="sheet" data-v="ajustes">' + (quien() ? 'Sos ' + esc(quien()) : 'Elegí quién sos') + '</button>';
 }
 function renderTabs() {
   const t = [['inicio', 'Inicio', 'home'], ['turnos', 'Turnos', 'cal'], ['cargar', 'Cargar', 'plus'], ['tareas', 'Tareas', 'check'], ['compras', 'Compras', 'bag']];
@@ -291,7 +439,7 @@ function renderView() {
   if (S.noDb) return '<div class="card warn"><span class="big">Abrí esta página desde Claude</span><span>La base de datos solo funciona dentro de claude.ai o de la app de Claude, con tu cuenta.</span></div>';
   if (!S.ready) return '<p class="sub">Conectando con la base de datos…</p>';
   if (S.dbError) return '<div class="card warn"><span class="big">Se cortó la conexión con la base de datos</span><span>Recargá la página para volver a conectar.</span></div>';
-  if (!persona()) return renderOnboarding();
+  if (!paciente() || !quien()) return renderOnboarding();
   switch (S.view) {
     case 'turnos': return renderTurnos();
     case 'cargar': return renderCargar();
@@ -300,148 +448,199 @@ function renderView() {
     default: return renderInicio();
   }
 }
+const vincSelect = (id, cur) => '<select id="' + id + '">' + Object.entries(VINCULOS).map(([k, l]) => opt(k, l, cur)).join('') + '</select>';
 
 // ---------- primera vez ----------
 function renderOnboarding() {
-  const ms = miembros();
+  const nombres = [...new Set(S.data.colaboradores.map((c) => c.nombre).filter(Boolean))];
   let h = '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Esta es la versión de prueba. Todo lo que cargues se guarda en una base de datos y se copia a una planilla de Google Sheets.</span>';
   if (!quien()) {
     h += '<div class="card"><span class="h2">¿Cómo te llamás?</span><span class="sub">Así la familia sabe quién hizo cada cosa.</span>';
-    if (ms.length) h += '<div class="chips">' + ms.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O agregá tu nombre:</span>';
+    if (nombres.length) h += '<div class="chips">' + nombres.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O escribí tu nombre:</span>';
     h += '<input type="text" id="onbNombre" placeholder="Tu nombre" autocomplete="given-name"><button class="btn block" data-a="onbNombre">Seguir</button></div>';
   } else {
     h += '<div class="card"><span class="h2">¿A quién vas a cuidar?</span>'
-      + '<label class="f">Nombre<input type="text" id="onbPersona" placeholder="Ej.: Rosa"></label>'
-      + '<label class="f">¿Quién es para vos?<input type="text" id="onbRelacion" placeholder="Ej.: mamá"></label>'
-      + '<button class="btn block" data-a="onbPersona">Crear el perfil</button></div>';
+      + '<label class="f">Nombre<input type="text" id="onbNom" placeholder="Ej.: Rosa"></label>'
+      + '<label class="f">Apellido<input type="text" id="onbApe"></label>'
+      + '<label class="f">¿Qué sos de esa persona?' + vincSelect('onbVinc', 'hijo_a') + '</label>'
+      + '<button class="btn block" data-a="nuevoPaciente">Crear el perfil</button></div>';
   }
-  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo (una mamá, dos ayudantes, turnos, remedios y compras). Quedan marcados como ejemplo y los podés borrar desde Ajustes (el botón con tu nombre, arriba).</span><button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button></div>';
+  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo: una mamá, dos personas que ayudan, turnos, remedios, compras y gastos. Quedan marcados como ejemplo y los podés borrar desde Ajustes.</span>'
+    + (quien() ? '<button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button>' : '<span class="hint">Primero decinos cómo te llamás.</span>') + '</div>';
   return h;
 }
 
 // ---------- inicio ----------
 function renderInicio() {
-  const p = persona(); const f = hoy();
-  const porPedir = turnosPorPedir().filter((t) => !t.responsable);
-  const tareasSinResp = delPersona(S.data.tareas).filter((t) => t.activa !== false && !t.responsable);
-  const prox = turnosProximos()[0];
-  const sinContar = turnosSinContar();
-  const tdh = tareasDelDia(f); const hechas = tdh.filter((t) => registro(f, t.id)).length;
-  const compras = comprasOrden().filter((c) => validDate(c.proximaFecha) && diffDays(c.proximaFecha, f) <= 5);
-  let h = '';
-  porPedir.forEach((t) => {
-    h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">Pedir turno con ' + esc(t.especialidad || 'el médico') + '</span>'
-      + (quien() ? '<button class="btn dark" data-a="encargo" data-col="turnos" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '')
-      + '<button class="btn link" data-a="sheet" data-v="turno" data-id="' + esc(t.id) + '">Ver o elegir a otra persona</button></section>';
+  const p = paciente(); const f = hoy();
+  const libres = delPac('tareas').filter((t) => t.estado === 'libre');
+  const prox = proximos()[0]; const sc = sinContar();
+  const oc = ocurrencias(f); const hechas = oc.filter((o) => { const r = hechaOc(o); return r && r.estado === 'hecha'; }).length;
+  const cs = compras().filter((c) => diffDays(c.prox, f) <= 5);
+  let h = '<div class="row between"><div><span class="h1">Hoy</span><div class="sub">' + esc(cap(fechaLarga(f))) + '</div></div><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
+  libres.slice(0, 3).forEach((t) => {
+    h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span>'
+      + '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>'
+      + '<button class="btn link" data-a="sheet" data-v="asignar" data-id="' + esc(t.id) + '">Elegir a otra persona</button></section>';
   });
-  tareasSinResp.slice(0, 2).forEach((t) => {
-    h += '<section class="card warn"><span class="kicker">Tarea sin responsable</span><span class="big">' + esc(t.titulo) + '</span>'
-      + (quien() ? '<button class="btn dark" data-a="encargo" data-col="tareas" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '') + '</section>';
+  if (libres.length > 3) h += '<span class="sub">Y ' + (libres.length - 3) + ' cosas más sin responsable.</span>';
+  sc.slice(0, 1).forEach((e) => {
+    h += '<section class="card hero"><span class="sub">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">¿Cómo le fue a ' + esc(p.nombre) + ' en ' + esc(tituloEvento(e)) + '?</span>'
+      + '<button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
   });
-  h += '<div><span class="h1">Hoy</span><div class="sub">' + esc(cap(fechaLarga(f))) + '</div></div>';
-  sinContar.slice(0, 1).forEach((t) => {
-    h += '<section class="card hero"><span class="sub">Ya fue · ' + esc(fechaLarga(t.fecha)) + '</span><span class="big">¿Cómo le fue a ' + esc(p.nombre) + ' en ' + esc(t.especialidad || 'el turno') + '?</span>'
-      + '<button class="btn light" data-a="contar" data-id="' + esc(t.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
-  });
-  h += '<a class="card" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (tdh.length ? hechas + ' de ' + tdh.length : 'Ninguna') + '</span></span>'
-    + (tdh.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + tdh.length + ' tareas hechas"><i style="width:' + Math.round(hechas / tdh.length * 100) + '%"></i></div>' : '<span class="sub">Cargá remedios o ejercicios desde Cargar.</span>') + '</a>';
+  h += '<a class="card" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (oc.length ? hechas + ' de ' + oc.length : 'Ninguna') + '</span></span>'
+    + (oc.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + oc.length + ' tareas hechas"><i style="width:' + Math.round(hechas / oc.length * 100) + '%"></i></div>' : '<span class="sub">Cargá remedios o ejercicios desde Cargar.</span>') + '</a>';
   if (prox) {
-    h += '<section class="card"><span class="kicker">Próximo turno · ' + (diffDays(prox.fecha, f) === 0 ? 'hoy' : 'en ' + diffDays(prox.fecha, f) + ' días') + '</span><span class="big">' + esc(prox.especialidad || 'Turno') + '</span>'
-      + '<span>' + esc(cap(fechaLarga(prox.fecha))) + (prox.hora ? ', ' + esc(prox.hora) : '') + '</span>'
-      + '<span class="sub">' + esc([prox.medico, prox.institucion].filter(Boolean).join(' · ') || 'Sin datos del lugar') + '</span>'
-      + '<span class="sub">' + (prox.acompana ? 'Va con ' + esc(prox.acompana) : 'Falta decidir quién acompaña') + '</span>'
-      + '<button class="btn" data-a="sheet" data-v="turno" data-id="' + esc(prox.id) + '">Ver turno</button></section>';
+    const d = diffDays(fechaDe(prox.fecha_hora), f);
+    h += '<section class="card"><span class="kicker">Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span>'
+      + '<span>' + esc(cap(fechaLarga(fechaDe(prox.fecha_hora)))) + (horaDe(prox.fecha_hora) ? ', ' + esc(horaDe(prox.fecha_hora)) : '') + '</span>'
+      + (prox.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(prox.indicaciones) + '</span>' : '')
+      + '<span class="sub">' + (prox.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(prox.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>'
+      + '<button class="btn" data-a="sheet" data-v="evento" data-id="' + esc(prox.id) + '">Ver turno</button></section>';
   }
-  compras.forEach((c) => {
-    const d = diffDays(c.proximaFecha, f);
-    h += '<section class="card"><span class="kicker">Para reponer</span><span class="big">' + esc(c.item) + '</span><span class="sub">' + (d < 0 ? 'Se terminó hace ' + (-d) + ' días' : d === 0 ? 'Se termina hoy' : 'Quedan ' + d + ' días') + ' · ' + esc(respTexto(c.responsable)) + '</span><a class="btn ghost small" href="#tareas">Ir a compras</a></section>';
+  cs.forEach((c) => {
+    const d = diffDays(c.prox, f);
+    h += '<section class="card"><span class="kicker">Para comprar</span><span class="big">' + esc(c.t.titulo) + '</span><span class="sub">' + esc(cuandoComprar(d)) + ' · ' + esc(respTexto(c.t.responsable_colaborador_id)) + '</span><a class="btn ghost small" href="#compras">Ir a compras</a></section>';
   });
   h += '<a class="card soft" href="#cargar" style="text-decoration:none;color:inherit"><span class="row">' + svg('mic', 28) + '<span class="grow"><span class="h2">¿Alguna novedad?</span><br><span class="sub">Contala con tus palabras y la ordenamos.</span></span></span></a>';
   return h;
 }
 
 // ---------- turnos ----------
-function turnoCard(t) {
-  const d = validDate(t.fecha) ? parseISO(t.fecha) : null;
-  return '<button class="card" style="text-align:left;cursor:pointer" data-a="sheet" data-v="turno" data-id="' + esc(t.id) + '"><span class="item">'
-    + (d ? '<span class="datebox"><small>' + DIAS_C[d.getDay()] + '</small><b>' + d.getDate() + '</b><small>' + MESES[d.getMonth()].slice(0, 3) + '</small></span>' : '<span class="datebox"><small>Sin</small><small>fecha</small></span>')
-    + '<span class="grow"><span class="big" style="display:block">' + esc(t.especialidad || 'Turno') + '</span>'
-    + '<span style="display:block">' + esc([t.hora, t.medico].filter(Boolean).join(' · ')) + '</span>'
-    + '<span class="sub" style="display:block">' + esc(t.institucion || '') + '</span>'
-    + (t.estado === 'realizado' ? (t.resumen ? '<span class="sub" style="display:block">' + esc(t.resumen) + '</span>' : '') : '<span class="sub" style="display:block">' + (t.acompana ? 'Va con ' + esc(t.acompana) : esc(respTexto(t.responsable))) + '</span>')
+function datebox(f) {
+  if (!validDate(f)) return '<span class="datebox"><small>Sin</small><small>fecha</small></span>';
+  const d = parseISO(f); return '<span class="datebox"><small>' + DIAS_C[d.getDay()] + '</small><b>' + d.getDate() + '</b><small>' + MESES[d.getMonth()].slice(0, 3) + '</small></span>';
+}
+function eventoCard(e) {
+  const med = nomMedico(byId('medicos', e.medico_id));
+  return '<button class="card" style="text-align:left;cursor:pointer" data-a="sheet" data-v="evento" data-id="' + esc(e.id) + '"><span class="item">' + datebox(fechaDe(e.fecha_hora))
+    + '<span class="grow">' + (e.tipo !== 'consulta' ? '<span class="kicker" style="display:block">' + esc(TIPO_EVENTO[e.tipo] || '') + '</span>' : '')
+    + '<span class="big" style="display:block">' + esc(tituloEvento(e)) + '</span>'
+    + '<span style="display:block">' + esc([horaDe(e.fecha_hora), med].filter(Boolean).join(' · ')) + '</span>'
+    + '<span class="sub" style="display:block">' + esc(nomInst(e.institucion_id) || '') + '</span>'
+    + (e.indicaciones && e.estado === 'agendado' ? '<span style="display:block;font-weight:700;color:var(--warn-ink)">' + esc(e.indicaciones) + '</span>' : '')
+    + (e.estado === 'realizado' ? (e.que_dijeron ? '<span class="sub" style="display:block">' + esc(e.que_dijeron) + '</span>' : '') : '<span class="sub" style="display:block">' + (e.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(e.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>')
     + '</span></span></button>';
+}
+function aPedirCard(t) {
+  return '<section class="card warn"><span class="kicker">' + (t.tipo === 'hacer_estudio' ? 'Estudio: falta sacar turno' : 'Falta pedir turno') + '</span><span class="big">' + esc(t.titulo) + '</span>'
+    + (t.descripcion ? '<span class="sub">' + esc(t.descripcion) + '</span>' : '') + '<span class="sub">' + esc(respTexto(t.responsable_colaborador_id)) + '</span>'
+    + (t.estado === 'libre' ? '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '')
+    + '<button class="btn ghost" data-a="sheet" data-v="turno" data-id="" data-tarea="' + esc(t.id) + '">Ya tiene turno: cargarlo</button></section>';
 }
 function renderTurnos() {
   const tabs = [['proximos', 'Próximos'], ['anteriores', 'Anteriores'], ['medicos', 'Médicos']];
   let h = '<span class="h1">Turnos</span><div class="seg" role="group" aria-label="Turnos">' + tabs.map(([id, l]) => '<button data-a="ttab" data-v="' + id + '" aria-pressed="' + (S.turnosTab === id) + '">' + l + '</button>').join('') + '</div>';
   if (S.turnosTab === 'medicos') {
-    const ms = delPersona(S.data.medicos);
-    h += ms.length ? ms.map((m) => '<div class="card"><span class="big">' + esc(m.nombre) + '</span><span>' + esc([m.especialidad, m.institucion].filter(Boolean).join(' · ')) + '</span>' + (m.telefono ? '<span class="row"><span class="grow">Teléfono: <b>' + esc(m.telefono) + '</b></span><button class="btn small ghost" data-a="copiar" data-v="' + esc(m.telefono) + '">Copiar</button></span>' : '<span class="sub">Sin teléfono cargado</span>') + '</div>').join('') : '<p class="empty">Todavía no hay médicos. Se agregan solos cuando contás una consulta, o a mano.</p>';
-    h += '<button class="dashed" data-a="sheet" data-v="medico">+ Agregar un médico</button>';
-    return h;
+    const pms = delPac('paciente_medicos').slice().sort((a, b) => (b.es_cabecera ? 1 : 0) - (a.es_cabecera ? 1 : 0));
+    h += pms.length ? pms.map((pm) => {
+      const m = byId('medicos', pm.medico_id) || {};
+      return '<button class="card" style="text-align:left;cursor:pointer" data-a="sheet" data-v="medico" data-id="' + esc(pm.id) + '">'
+        + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '')
+        + '<span class="big">' + esc(nomMedico(m) || 'Médico') + '</span><span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ')) + '</span>'
+        + '<span class="sub">' + (m.telefono_institucional ? 'Teléfono: ' + esc(m.telefono_institucional) : 'Sin teléfono cargado') + '</span></button>';
+    }).join('') : '<p class="empty">Todavía no hay médicos. Se agregan solos cuando contás una consulta, o a mano.</p>';
+    return h + '<button class="dashed" data-a="sheet" data-v="medicoNuevo">+ Agregar un médico</button>';
   }
   if (S.turnosTab === 'anteriores') {
-    const sc = turnosSinContar(); const re = turnosRealizados();
-    if (sc.length) h += '<span class="h2">Ya fueron: falta contar cómo le fue</span>' + sc.map(turnoCard).join('');
-    h += '<span class="h2">Historia</span>' + (re.length ? re.map(turnoCard).join('') : '<p class="empty">Cuando cuentes cómo le fue en un turno, aparece acá.</p>');
-    return h;
+    const sc = sinContar(); const re = realizados();
+    if (sc.length) h += '<span class="h2">Ya fueron: falta contar cómo le fue</span>' + sc.map(eventoCard).join('');
+    return h + '<span class="h2">Historia</span>' + (re.length ? re.map(eventoCard).join('') : '<p class="empty">Cuando cuentes cómo le fue en un turno, aparece acá.</p>');
   }
-  const pp = turnosPorPedir(); const pr = turnosProximos();
-  if (pp.length) h += '<span class="h2" style="color:var(--warn-ink)">Falta pedir</span>' + pp.map(turnoCard).join('');
-  h += '<span class="h2">Turnos pedidos</span>' + (pr.length ? pr.map(turnoCard).join('') : '<p class="empty">No hay turnos próximos.</p>');
-  h += '<button class="dashed" data-a="sheet" data-v="turno">+ Cargar un turno</button>';
-  return h;
+  const ap = aPedir(); const pr = proximos();
+  if (ap.length) h += '<span class="h2" style="color:var(--warn-ink)">Falta pedir</span>' + ap.map(aPedirCard).join('');
+  h += '<span class="h2">Turnos pedidos</span>' + (pr.length ? pr.map(eventoCard).join('') : '<p class="empty">No hay turnos próximos.</p>');
+  return h + '<button class="dashed" data-a="sheet" data-v="turno">+ Cargar un turno</button>';
 }
 
-// ---------- tareas y compras ----------
+// ---------- tareas del día ----------
 function renderTareas() {
-  const f = S.fecha; let ts = tareasDelDia(f); if (S.mine) ts = ts.filter((t) => esMio(t.responsable));
+  const f = S.fecha; let oc = ocurrencias(f); if (S.mine) oc = oc.filter((o) => esMio(o.t.responsable_colaborador_id));
   const rel = f === hoy() ? 'Hoy' : f === addDays(hoy(), 1) ? 'Mañana' : f === addDays(hoy(), -1) ? 'Ayer' : cap(DIAS[parseISO(f).getDay()]);
   let h = '<div class="row between"><span class="h1">Tareas</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>'
     + '<div class="row"><button class="chip-sm" data-a="dia" data-v="-1" aria-label="Día anterior">' + svg('back', 22) + '</button><div class="grow" style="text-align:center"><b>' + esc(rel) + '</b><div class="sub">' + parseISO(f).getDate() + ' de ' + MESES[parseISO(f).getMonth()] + '</div></div><button class="chip-sm" data-a="dia" data-v="1" aria-label="Día siguiente" style="transform:scaleX(-1)">' + svg('back', 22) + '</button></div>';
-  h += ts.length ? ts.map((t) => {
-    const r = registro(f, t.id);
-    const quienTxt = r ? (r.hechoPor && r.hechoPor === quien() ? 'Lo marcaste vos' : 'Lo marcó ' + (r.hechoPor || 'alguien')) + (r.hora ? ' a las ' + r.hora : '') : respTexto(t.responsable);
-    return '<div class="card' + (r ? ' done' : '') + '"><div class="item"><div class="grow"><span class="row" style="flex-wrap:wrap"><b class="sub">' + esc(t.hora || 'Sin hora') + '</b>' + (t.frecuencia && t.frecuencia !== 'diaria' ? '<span class="tag">' + esc(freqTexto(t)) + '</span>' : '') + '</span><div class="ttl big">' + esc(t.titulo) + '</div><div class="sub"' + (r ? ' style="color:var(--ok-ink);font-weight:600"' : '') + '>' + esc(quienTxt) + '</div></div>'
-      + '<button class="check" data-a="hecho" data-id="' + esc(t.id) + '" aria-pressed="' + !!r + '" aria-label="' + (r ? 'Desmarcar ' : 'Marcar como hecho: ') + esc(t.titulo) + '">' + (r ? svg('tick', 30, 3) : '') + '</button></div></div>';
+  h += oc.length ? oc.map((o) => {
+    const t = o.t; const r = hechaOc(o); const key = regId(t.id, o.fp);
+    const done = r && r.estado === 'hecha'; const skip = r && r.estado === 'omitida';
+    const por = r ? nombreColab(r.registrado_por) : null; const hora = r && r.registrado_at ? new Date(r.registrado_at) : null;
+    const hTxt = hora && !isNaN(hora) ? ' a las ' + z2(hora.getHours()) + ':' + z2(hora.getMinutes()) : '';
+    const quienTxt = skip ? (por || 'Alguien') + ' anotó que no se hizo' + (r.nota ? ': ' + r.nota : '')
+      : done ? (r.registrado_por && esMio(r.registrado_por) ? 'Lo marcaste vos' : 'Lo marcó ' + (por || 'alguien')) + hTxt + (r.nota ? ' · ' + r.nota : '')
+      : respTexto(t.responsable_colaborador_id);
+    const tag = t.modo !== 'unica' && parseRegla(t.regla_recurrencia).freq !== 'DAILY' ? '<span class="tag">' + esc(freqTexto(t).split(' · ')[0]) + '</span>' : '';
+    let x = '<div class="card' + (done ? ' done' : '') + '"' + (skip ? ' style="background:var(--warn-bg);border-color:var(--warn-line)"' : '') + '><div class="item"><div class="grow"><span class="row" style="flex-wrap:wrap"><b class="sub">' + esc(o.hora || 'Sin hora') + '</b>' + tag + '</span><div class="ttl big">' + esc(t.titulo) + '</div><div class="sub"' + (done ? ' style="color:var(--ok-ink);font-weight:600"' : skip ? ' style="color:var(--warn-ink);font-weight:600"' : '') + '>' + esc(quienTxt) + '</div></div>'
+      + '<button class="check" data-a="hecho" data-id="' + esc(t.id) + '" data-v="' + esc(o.fp) + '" aria-pressed="' + !!(done || skip) + '" aria-label="' + (r ? 'Desmarcar ' : 'Marcar como hecho: ') + esc(t.titulo) + '">' + (done ? svg('tick', 30, 3) : skip ? svg('x', 26, 3) : '') + '</button></div>';
+    if (S.onb.notaKey === key) {
+      x += '<label class="f">' + (t.tipo === 'tomar_control' ? '¿Qué dio? (opcional)' : '¿Por qué no se hizo? (opcional)') + '<input type="text" id="regNota" data-fresh="1" placeholder="' + (t.tipo === 'tomar_control' ? 'Ej.: 130/80' : 'Ej.: llovía') + '"></label>'
+        + '<div class="row"><button class="btn grow" data-a="guardarReg" data-id="' + esc(t.id) + '" data-v="' + esc(o.fp) + '">Guardar</button><button class="btn ghost" data-a="notaKey" data-v="">Cancelar</button></div>';
+    } else if (!r && t.modo !== 'unica') {
+      x += '<button class="btn link" style="align-self:flex-start" data-a="omitir" data-id="' + esc(t.id) + '" data-v="' + esc(o.fp) + '">No se hizo</button>';
+    }
+    return x + '</div>';
   }).join('') : '<p class="empty">' + (S.mine ? 'No tenés tareas este día.' : 'No hay tareas para este día.') + '</p>';
-  h += '<button class="dashed" data-a="sheet" data-v="tarea">+ Agregar una tarea que se repite</button>';
-  return h;
+  const notas = delPac('notas_parte').filter((n) => n.fecha === f).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  h += '<section class="card"><span class="h2">Cómo estuvo ' + (f === hoy() ? 'hoy' : 'ese día') + '</span>'
+    + notas.map((n) => { const d = new Date(n.created_at); return '<div><span class="sub">' + esc(nombreColab(n.autor_colaborador_id) || 'Alguien') + (isNaN(d) ? '' : ' · ' + z2(d.getHours()) + ':' + z2(d.getMinutes())) + '</span><div>' + esc(n.texto) + '</div></div>'; }).join('')
+    + '<textarea id="notaParte" rows="2" placeholder="Cómo durmió, si comió, cómo está de ánimo…"></textarea><button class="btn ghost" data-a="guardarNota">Guardar</button></section>';
+  return h + '<button class="dashed" data-a="sheet" data-v="tarea">+ Agregar una tarea</button>';
 }
 
-// ---------- compras ----------
+// ---------- compras y gastos ----------
 function renderCompras() {
-  let h = '<div class="row between"><span class="h1">Compras</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>';
-  let cs = comprasOrden(); if (S.mine) cs = cs.filter((c) => esMio(c.responsable));
+  let h = '<div class="row between"><span class="h1">Compras</span>' + (S.comprasTab === 'comprar' ? '<button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button>' : '') + '</div>'
+    + '<div class="seg" role="group" aria-label="Compras"><button data-a="ctab" data-v="comprar" aria-pressed="' + (S.comprasTab === 'comprar') + '">Por comprar</button><button data-a="ctab" data-v="gastos" aria-pressed="' + (S.comprasTab === 'gastos') + '">Gastos</button></div>';
+  if (S.comprasTab === 'gastos') return h + renderGastos();
+  let cs = compras(); if (S.mine) cs = cs.filter((c) => esMio(c.t.responsable_colaborador_id));
   h += cs.length ? cs.map((c) => {
-    const d = validDate(c.proximaFecha) ? diffDays(c.proximaFecha, hoy()) : null; const urg = d != null && d <= 5;
-    const ult = Array.isArray(c.historial) && c.historial.length ? c.historial[c.historial.length - 1] : null;
-    let x = '<div class="card' + (urg ? ' warn' : '') + '"><span class="big">' + esc(c.item) + '</span><span' + (urg ? ' style="font-weight:700;color:var(--warn-ink)"' : '') + '>' + (d == null ? 'Sin fecha' : d < 0 ? 'Se terminó hace ' + (-d) + ' días' : d === 0 ? 'Se termina hoy' : 'Quedan ' + d + ' días') + '</span>'
-      + '<span class="sub">' + esc([c.conReceta ? 'Con receta' : 'Sin receta', 'cada ' + (c.cadaDias || 30) + ' días', respTexto(c.responsable)].join(' · ')) + '</span>'
-      + (ult ? '<span class="sub">Última compra: ' + esc(ult.por || 'alguien') + ', ' + esc(fechaLarga(ult.fecha)) + '</span>' : '');
-    if (S.onb.comprando === c.id) x += '<span class="h2">¿Quién lo compró?</span><div class="chips">' + miembros().map((n) => '<button data-a="comprado" data-id="' + esc(c.id) + '" data-v="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div><button class="btn link" data-a="comprando" data-id="">Cancelar</button>';
-    else x += '<button class="btn dark" data-a="comprando" data-id="' + esc(c.id) + '">Ya lo compramos</button>';
+    const d = diffDays(c.prox, hoy()); const urg = d <= 5; const t = c.t;
+    const trat = byId('tratamientos', t.origen_tratamiento_id);
+    let x = '<div class="card' + (urg ? ' warn' : '') + '">' + (trat ? '<span class="tag" style="align-self:flex-start">Remedio que toma</span>' : '') + '<span class="big">' + esc(t.titulo) + '</span><span' + (urg ? ' style="font-weight:700;color:var(--warn-ink)"' : '') + '>' + esc(cuandoComprar(d)) + '</span>'
+      + '<span class="sub">' + esc(['Cada ' + c.n + ' días', respTexto(t.responsable_colaborador_id)].join(' · ')) + '</span>'
+      + (c.ult ? '<span class="sub">Última compra: ' + esc(nombreColab(c.ult.registrado_por) || 'alguien') + ', ' + esc(fechaLarga(fechaDe(c.ult.registrado_at || c.ult.fecha_programada))) + '</span>' : '');
+    if (S.onb.gastoDe && S.onb.gastoDe.tareaId === t.id) {
+      x += '<span class="h2">¿Cuánto salió? (si querés)</span><input type="number" id="gMonto" inputmode="decimal" min="0" placeholder="Ej.: 18500" data-fresh="1"><input type="text" id="gLugar" placeholder="Dónde (opcional)" data-fresh="1">'
+        + '<div class="row"><button class="btn grow" data-a="gastoCompra" data-id="' + esc(t.id) + '">Anotar el gasto</button><button class="btn ghost" data-a="gastoNo">No anotar</button></div>';
+    } else if (S.onb.comprando === t.id) {
+      x += '<span class="h2">¿Quién lo compró?</span><div class="chips">' + colabs().map((cb) => '<button data-a="comprado" data-id="' + esc(t.id) + '" data-v="' + esc(cb.id) + '">' + esc(cb.nombre) + '</button>').join('') + '</div><button class="btn link" data-a="comprando" data-id="">Cancelar</button>';
+    } else x += '<button class="btn dark" data-a="comprando" data-id="' + esc(t.id) + '">Ya lo compramos</button>';
     return x + '</div>';
-  }).join('') : '<p class="empty">No hay compras recurrentes.</p>';
-  h += '<button class="dashed" data-a="sheet" data-v="compra">+ Agregar una compra</button>';
-  return h;
+  }).join('') : '<p class="empty">No hay compras que se repitan.</p>';
+  return h + '<button class="dashed" data-a="sheet" data-v="compra">+ Agregar una compra</button>';
+}
+function renderGastos() {
+  const mes = hoy().slice(0, 7);
+  const gs = delPac('gastos').slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const delMes = gs.filter((g) => String(g.fecha).slice(0, 7) === mes);
+  const total = delMes.reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  const por = {}; delMes.forEach((g) => { const k = g.pagado_por_colaborador_id || ''; por[k] = (por[k] || 0) + (Number(g.monto) || 0); });
+  let h = '<section class="card"><span class="kicker">' + esc(cap(MESES[parseISO(hoy()).getMonth()])) + '</span><span class="h1">' + esc(plata(total)) + '</span>'
+    + Object.entries(por).map(([k, v]) => '<span class="row between"><span>' + (k ? (esMio(k) ? 'Pagaste vos' : 'Pagó ' + esc(nombreColab(k) || 'alguien')) : 'Sin decir quién') + '</span><b>' + esc(plata(v)) + '</b></span>').join('') + '</section>';
+  h += gs.length ? gs.slice(0, 40).map((g) => '<div class="card"><span class="row between"><span class="big grow">' + esc(g.concepto) + '</span><b>' + esc(plata(g.monto)) + '</b></span><span class="sub">' + esc([CATEGORIAS[g.categoria] || g.categoria, g.lugar, g.pagado_por_colaborador_id ? 'pagó ' + (nombreColab(g.pagado_por_colaborador_id) || 'alguien') : null, fechaLarga(g.fecha)].filter(Boolean).join(' · ')) + '</span></div>').join('') : '<p class="empty">Todavía no hay gastos anotados.</p>';
+  return h + '<button class="dashed" data-a="sheet" data-v="gasto">+ Anotar un gasto</button>';
 }
 
 // ---------- cargar (chat) ----------
-function newChat(turnoId) {
-  const p = persona(); const t = turnoId ? S.data.turnos.find((x) => x.id === turnoId) : null;
-  S.chat = { turnoId: t ? t.id : null, phase: 'idle', msgs: [{ who: 'bot', text: t
-    ? 'Contame cómo le fue a ' + p.nombre + ' en ' + (t.especialidad || 'el turno') + ' (' + fechaLarga(t.fecha) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
-    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo… Yo lo ordeno y te pregunto lo que falte.' }], result: null, qi: 0, ctl: null };
+function newChat(eventoId) {
+  const p = paciente(); const e = eventoId ? byId('eventos', eventoId) : null;
+  S.chat = { eventoId: e ? e.id : null, phase: 'idle', msgs: [{ who: 'bot', text: e
+    ? 'Contame cómo le fue a ' + p.nombre + ' en ' + tituloEvento(e) + ' (' + fechaLarga(fechaDe(e.fecha_hora)) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
+    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo, un gasto o cómo está hoy. Yo lo ordeno y te pregunto lo que falte.' }], result: null, qi: 0, ctl: null };
 }
+const ITEM_TIPOS = ['consulta', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
 function itemTexto(it) {
+  const resp = (n) => (n && !/^nadie/i.test(n) ? 'Se encarga ' + n : 'Nadie se encarga todavía');
   switch (it.tipo) {
-    case 'consulta': return ['C', 'Consulta', (it.especialidad || 'Consulta') + (it.fecha ? ' · ' + fechaLarga(it.fecha) : ''), it.resumen || ''];
-    case 'turno': return ['T', it.estado === 'por_pedir' || !it.fecha ? 'Turno a pedir' : 'Turno', (it.especialidad || 'Turno') + (it.fecha ? ' · ' + fechaLarga(it.fecha) + (it.hora ? ', ' + it.hora : '') : ''), respTexto(it.responsable)];
-    case 'tarea': return ['D', 'Tarea que se repite', it.titulo || 'Tarea', freqTexto({ frecuencia: it.frecuencia, dias: it.dias, diaMes: it.diaMes }) + (it.hora ? ' · ' + it.hora : '') + ' · ' + respTexto(it.responsable)];
-    case 'compra': return ['R', 'Compra', it.item || 'Compra', (it.conReceta ? 'Con receta · ' : '') + 'cada ' + (it.cadaDias || 30) + ' días · ' + respTexto(it.responsable)];
-    case 'medico': return ['M', 'Médico', it.nombre || 'Médico', [it.especialidad, it.institucion].filter(Boolean).join(' · ')];
-    case 'dato_persona': return ['P', 'Dato de ' + (persona() || {}).nombre, cap(String(it.campo || '')), String(it.valor || '')];
+    case 'consulta': return ['C', 'Cómo le fue', (it.especialidad || 'Consulta') + (it.fecha ? ' · ' + fechaLarga(it.fecha) : ''), it.que_dijeron || ''];
+    case 'turno': return ['T', it.tipoEvento === 'estudio' ? 'Turno para un estudio' : 'Turno', (it.especialidad || 'Turno') + (it.fecha ? ' · ' + fechaLarga(it.fecha) + (it.hora ? ', ' + it.hora : '') : ''), [it.indicaciones, it.acompanante ? 'Va con ' + it.acompanante : null].filter(Boolean).join(' · ')];
+    case 'sacar_turno': return ['T', 'Turno a pedir', it.especialidad || 'Turno', resp(it.responsable)];
+    case 'estudio': return ['E', 'Estudio a hacer', it.nombre || 'Estudio', 'Hay que sacar turno · ' + resp(it.responsable)];
+    case 'tratamiento': return ['R', it.reemplaza ? 'Cambio de remedio' : 'Remedio', [it.medicamento, it.dosis].filter(Boolean).join(' ') || 'Remedio', [it.frecuencia, (it.horas || []).join(' y '), it.reemplaza ? 'reemplaza a ' + it.reemplaza : null, resp(it.responsable)].filter(Boolean).join(' · ') + (it.comprar ? ' · Comprar cada ' + (it.cadaDias || 30) + ' días' : '')];
+    case 'tarea': return ['D', TIPO_TAREA[it.tipoTarea] || 'Tarea', it.titulo || 'Tarea', [it.frecuencia === 'una_vez' ? 'Una vez' : it.frecuencia, it.hora, resp(it.responsable)].filter(Boolean).join(' · ')];
+    case 'compra': return ['$', 'Compra que se repite', it.titulo || 'Compra', 'Cada ' + (it.cadaDias || 30) + ' días · ' + resp(it.responsable)];
+    case 'medico': return ['M', 'Médico', it.nombre || 'Médico', [it.especialidad, it.institucion, it.telefono].filter(Boolean).join(' · ')];
+    case 'condicion': return ['!', it.tipoCondicion === 'alergia' ? 'Alergia' : it.tipoCondicion === 'enfermedad' ? 'Enfermedad' : 'Dato de salud', it.nombre || '', it.detalle || ''];
+    case 'gasto': return ['$', 'Gasto', (it.concepto || 'Gasto') + ' · ' + plata(it.monto), [CATEGORIAS[it.categoria], it.lugar, it.pagadoPor ? 'pagó ' + it.pagadoPor : null].filter(Boolean).join(' · ')];
+    case 'nota': return ['N', 'Cómo está', it.texto || '', ''];
     default: return ['?', it.tipo, '', ''];
   }
 }
@@ -450,17 +649,12 @@ function renderCargar() {
   const c = S.chat;
   let h = '<div class="row between"><span class="h1">Cargar</span><button class="chip-sm" data-a="nuevoChat">Empezar de nuevo</button></div><div class="msgs">';
   c.msgs.forEach((m) => {
-    if (m.who === 'found') {
-      h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
-    } else if (m.who === 'done') {
-      h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span>' + (S.cfg && S.cfg.url ? '<a class="btn small" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Ver cómo quedó en la planilla</a>' : '') + '</div>';
-    } else {
-      h += '<div class="bub ' + (m.who === 'me' ? 'me' : 'bot') + '">' + esc(m.text) + '</div>';
-    }
+    if (m.who === 'found') h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
+    else if (m.who === 'done') h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span>' + (S.cfg && S.cfg.url ? '<a class="btn small" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Ver cómo quedó en la planilla</a>' : '') + '</div>';
+    else h += '<div class="bub ' + (m.who === 'me' ? 'me' : 'bot') + '">' + esc(m.text) + '</div>';
   });
-  if (c.phase === 'thinking') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
-  h += '</div><div style="height:' + (c.phase === 'review' ? 90 : c.phase === 'asking' ? 230 : 190) + 'px"></div>';
-  return h;
+  if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
+  return h + '</div><div style="height:' + (c.phase === 'review' ? 90 : c.phase === 'asking' ? 230 : 190) + 'px"></div>';
 }
 function renderComposer() {
   const c = S.chat || {}; let chips = '';
@@ -469,41 +663,46 @@ function renderComposer() {
     chips = '<div class="chips">' + (q.opciones || []).map((o, i) => '<button data-a="resp" data-v="' + i + '">' + esc(o) + '</button>').join('') + '<button data-a="resp" data-v="later">Más tarde</button></div>';
   } else if (c.phase === 'review') {
     return '<div class="composer"><div class="wrap"><div class="row"><button class="btn grow" data-a="guardarTodo">Guardar todo</button><button class="btn ghost" data-a="nuevoChat">Descartar</button></div></div></div>';
-  } else if (c.phase === 'idle' || c.phase === 'error') {
+  } else if (c.phase === 'idle' || c.phase === 'error' || c.phase === 'done') {
     chips = '<div class="chips"><button data-a="sheet" data-v="manual">Cargar a mano</button></div>';
   }
-  const busy = c.phase === 'thinking';
+  const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
     + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'O escribí tu respuesta' : 'Escribí o dictá con el micrófono del teclado') + '"' + (busy ? ' disabled' : '') + '></textarea>'
-    + (busy ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar">' + svg('send', 22) + '</button>') + '</div>'
+    + (c.phase === 'thinking' ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar"' + (busy ? ' disabled' : '') + '>' + svg('send', 22) + '</button>') + '</div>'
     + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
 }
-
 function buildPrompt(texto) {
-  const p = persona(); const c = S.chat;
-  const ts = turnosOrden().slice(-20).map((t) => ({ id: t.id, especialidad: t.especialidad || null, medico: t.medico || null, fecha: t.fecha || null, estado: t.estado }));
-  const meds = delPersona(S.data.medicos).map((m) => m.nombre);
+  const p = paciente(); const c = S.chat;
+  const ev = eventosPac().slice(-15).map((e) => ({ id: e.id, titulo: tituloEvento(e), medico: nomMedico(byId('medicos', e.medico_id)), fecha: fechaDe(e.fecha_hora), estado: e.estado }));
+  const meds = delPac('paciente_medicos').map((pm) => nomMedico(byId('medicos', pm.medico_id))).filter(Boolean);
+  const trats = delPac('tratamientos').filter((t) => t.activo).map((t) => [t.medicamento, t.dosis].filter(Boolean).join(' '));
   return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan.\n'
     + 'Hoy es ' + hoy() + ' (' + fechaLarga(hoy()) + ').\n'
-    + 'La persona es ' + p.nombre + (p.relacion ? ' (' + p.relacion + ' de quien escribe)' : '') + '.\n'
-    + 'Quien escribe se llama ' + (quien() || 'sin nombre') + '. Personas que ayudan (posibles responsables): ' + (miembros().join(', ') || 'ninguna cargada') + '.\n'
-    + 'Médicos ya cargados: ' + (meds.join(', ') || 'ninguno') + '.\n'
-    + 'Turnos ya cargados: ' + JSON.stringify(ts) + '\n'
-    + (c.turnoId ? 'Este mensaje cuenta cómo le fue en el turno con id "' + c.turnoId + '": usá ese id en "turnoAsociadoId" y poné un item "consulta".\n' : 'Si el mensaje cuenta una consulta que corresponde a un turno ya cargado, poné su id en "turnoAsociadoId".\n')
+    + 'La paciente o el paciente es ' + nombrePac(p) + '.\n'
+    + 'Quien escribe se llama ' + quien() + '. Personas que ayudan (posibles responsables): ' + (colabs().map((x) => x.nombre).join(', ') || 'ninguna cargada') + '.\n'
+    + 'Médicos que ya tiene: ' + (meds.join(', ') || 'ninguno') + '.\n'
+    + 'Remedios que toma hoy: ' + (trats.join(', ') || 'ninguno cargado') + '.\n'
+    + 'Turnos cargados: ' + JSON.stringify(ev) + '\n'
+    + (c.eventoId ? 'Este mensaje cuenta cómo le fue en el turno con id "' + c.eventoId + '": usá ese id en "eventoAsociadoId" y poné un item "consulta".\n' : 'Si el mensaje cuenta cómo le fue en un turno ya cargado, poné su id en "eventoAsociadoId" y un item "consulta".\n')
     + '\nMensaje (escrito o dictado, puede tener errores de dictado):\n"""\n' + texto.slice(0, 6000) + '\n"""\n\n'
     + 'Extraé todo lo que haya para guardar. Respondé SOLO con un objeto JSON con esta forma:\n'
-    + '{"respuesta":"1 o 2 frases cortas para quien escribe, confirmando lo que entendiste",'
-    + '"turnoAsociadoId":"id o null",'
-    + '"items":[\n'
-    + ' {"tipo":"consulta","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD","resumen":"qué dijo el médico, en una o dos frases","acompana":"nombre o null"},\n'
-    + ' {"tipo":"turno","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD o null","hora":"HH:MM o null","estado":"pedido|por_pedir","responsable":"nombre o null","acompana":"nombre o null"},\n'
-    + ' {"tipo":"tarea","titulo":"","tipoTarea":"medicamento|ejercicio|control|tramite","frecuencia":"diaria|semanal|mensual|una_vez","dias":[0-6 solo si es semanal, 0=domingo],"diaMes":"número o null","fecha":"YYYY-MM-DD si es una_vez","hora":"HH:MM o null","hasta":"YYYY-MM-DD o null","responsable":"nombre o null"},\n'
-    + ' {"tipo":"compra","item":"","tipoCompra":"medicamento|cuidado","conReceta":true,"cadaDias":30,"responsable":"nombre o null"},\n'
+    + '{"respuesta":"1 o 2 frases cortas para quien escribe, confirmando lo que entendiste",\n"eventoAsociadoId":"id o null",\n"items":[\n'
+    + ' {"tipo":"consulta","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD","que_dijeron":"qué dijo el médico, en 2 o 3 frases","acompanante":"nombre o null"},\n'
+    + ' {"tipo":"turno","tipoEvento":"consulta|estudio|sesion|otro","especialidad":"especialidad, o el nombre del estudio","medico":"","institucion":"","fecha":"YYYY-MM-DD","hora":"HH:MM o null","motivo":"","indicaciones":"lo que hay que hacer antes, ej. ir en ayunas","acompanante":"nombre o null"},\n'
+    + ' {"tipo":"sacar_turno","especialidad":"","medico":"nombre o null","motivo":"","responsable":"nombre o null"},\n'
+    + ' {"tipo":"estudio","nombre":"","responsable":"quién saca el turno, nombre o null"},\n'
+    + ' {"tipo":"tratamiento","medicamento":"","dosis":"","frecuencia":"como lo dijo el médico","horas":["HH:MM"],"hasta":"YYYY-MM-DD o null","reemplaza":"el remedio que deja o cambia, o null","responsable":"quién se lo da, nombre o null","comprar":true,"cadaDias":30,"responsableCompra":"nombre o null"},\n'
+    + ' {"tipo":"tarea","titulo":"","tipoTarea":"tomar_control|actividad|tramite_prepaga|otra","frecuencia":"diaria|semanal|mensual|una_vez","dias":[0-6 solo si es semanal, 0=domingo],"diaMes":"número o null","fecha":"YYYY-MM-DD si es una_vez","hora":"HH:MM o null","hasta":"YYYY-MM-DD o null","responsable":"nombre o null"},\n'
+    + ' {"tipo":"compra","titulo":"","cadaDias":30,"responsable":"nombre o null"},\n'
     + ' {"tipo":"medico","nombre":"","especialidad":"","institucion":"","telefono":""},\n'
-    + ' {"tipo":"dato_persona","campo":"alergias|enfermedades|obraSocial|edad","valor":""}\n'
-    + '],\n'
-    + '"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"]}]}\n\n'
-    + 'Reglas:\n- Incluí solo los items que el mensaje justifica; no inventes datos. Un remedio nuevo suele ser una tarea (tomarlo) y una compra (comprarlo).\n'
+    + ' {"tipo":"condicion","tipoCondicion":"alergia|enfermedad|otra","nombre":"","detalle":""},\n'
+    + ' {"tipo":"gasto","concepto":"","monto":0,"categoria":"remedios|consultas|estudios|cuidado|traslados|otro","lugar":"","pagadoPor":"nombre o null","fecha":"YYYY-MM-DD"},\n'
+    + ' {"tipo":"nota","texto":"cómo está: sueño, comida, ánimo, novedades que no son tareas"}\n'
+    + '],\n"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"]}]}\n\n'
+    + 'Reglas:\n- Incluí solo los items que el mensaje justifica; no inventes datos.\n'
+    + '- Un remedio nuevo o un cambio de dosis es un item "tratamiento" (con "comprar": true si hay que comprarlo). No lo repitas como "tarea" ni como "compra".\n'
+    + '- Un turno con fecha es "turno". Un turno que todavía hay que pedir es "sacar_turno". Un estudio que pidió el médico es "estudio".\n'
     + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. Si no se puede saber, null.\n'
     + '- "dias" son números del 0 (domingo) al 6 (sábado). Un tratamiento "por un mes" lleva "hasta".\n'
     + '- Un médico nuevo que no está en la lista va como item "medico".\n'
@@ -514,20 +713,19 @@ async function enviar(texto) {
   texto = String(texto || '').trim(); if (!texto) return;
   const c = S.chat;
   if (c.phase === 'asking') { responder(texto, true); return; }
-  if (c.phase === 'review') return;
+  if (c.phase === 'review' || c.phase === 'thinking' || c.phase === 'saving') return;
+  if (c.phase === 'done') { newChat(null); return enviar(texto); }
   c.msgs.push({ who: 'me', text: texto });
-  if (!S.sample) {
-    c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "Cargar a mano".' });
-    c.phase = 'error'; clearInput(); render(); return;
-  }
+  if (!S.sample) { c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "Cargar a mano".' }); c.phase = 'error'; clearInput(); render(); return; }
   c.phase = 'thinking'; c.texto = texto; clearInput(); render(); scrollEnd();
   const ctl = new AbortController(); c.ctl = ctl;
   try {
     const r = await S.sample.json(buildPrompt(texto), { signal: ctl.signal, cache: false });
     if (S.chat !== c) return;
-    const items = (Array.isArray(r && r.items) ? r.items : []).filter((it) => it && ['consulta', 'turno', 'tarea', 'compra', 'medico', 'dato_persona'].includes(it.tipo));
+    const items = (Array.isArray(r && r.items) ? r.items : []).filter((it) => it && ITEM_TIPOS.includes(it.tipo));
     const preguntas = (Array.isArray(r && r.preguntas) ? r.preguntas : []).filter((q) => q && Number.isInteger(q.item) && items[q.item] && q.campo && q.pregunta).slice(0, 4);
-    c.result = { items, preguntas, turnoAsociadoId: c.turnoId || (r && typeof r.turnoAsociadoId === 'string' && S.data.turnos.some((t) => t.id === r.turnoAsociadoId) ? r.turnoAsociadoId : null), respuesta: String((r && r.respuesta) || '') };
+    const evId = c.eventoId || (r && typeof r.eventoAsociadoId === 'string' && byId('eventos', r.eventoAsociadoId) ? r.eventoAsociadoId : null);
+    c.result = { items, preguntas, eventoAsociadoId: evId, respuesta: String((r && r.respuesta) || '') };
     if (!items.length) { c.msgs.push({ who: 'bot', text: (c.result.respuesta ? c.result.respuesta + '\n\n' : '') + 'No encontré nada para guardar. ¿Me contás un poco más?' }); c.phase = 'idle'; render(); scrollEnd(); return; }
     c.msgs.push({ who: 'found', text: c.result.respuesta || 'Entendí esto:', items });
     c.qi = 0;
@@ -537,7 +735,7 @@ async function enviar(texto) {
     if (S.chat !== c) return;
     const code = e && e.code;
     if (code === 'cancelled') { c.msgs.push({ who: 'bot', text: 'Listo, lo dejé ahí.' }); c.phase = 'idle'; }
-    else if (code === 'not_granted' || code === 'sampling_disabled' || code === 'capability_disabled' || code === 'capability_removed' || code === 'not_declared') { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Podés cargarlo a mano.' }); c.phase = 'error'; }
+    else if (['not_granted', 'sampling_disabled', 'capability_disabled', 'capability_removed', 'not_declared'].includes(code)) { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Podés cargarlo a mano.' }); c.phase = 'error'; }
     else if (code === 'rate_limited') { c.msgs.push({ who: 'bot', text: 'Estoy con muchos pedidos. Probá de nuevo en un rato.' }); c.phase = 'error'; }
     else { c.msgs.push({ who: 'bot', text: 'No pude entender bien el mensaje. Probá de nuevo o cargalo a mano.' }); c.phase = 'error'; }
   }
@@ -545,13 +743,14 @@ async function enviar(texto) {
 }
 function responder(valor, libre) {
   const c = S.chat; const q = c.result.preguntas[c.qi]; const it = c.result.items[q.item];
-  if (valor === 'later') { c.msgs.push({ who: 'me', text: 'Más tarde' }); c.pendientes = (c.pendientes || []).concat(q.pregunta); }
+  if (valor === 'later') { c.msgs.push({ who: 'me', text: 'Más tarde' }); q.respuesta = null; c.pendientes = (c.pendientes || []).concat(q.pregunta); }
   else {
     let v = libre ? valor : (q.opciones || [])[Number(valor)];
-    c.msgs.push({ who: 'me', text: String(v) });
-    if (q.campo === 'responsable' || q.campo === 'acompana') v = /nadie/i.test(v) ? null : v;
-    if (q.campo === 'cadaDias' || q.campo === 'diaMes') { const n = parseInt(v, 10); v = Number.isFinite(n) ? n : it[q.campo]; }
+    c.msgs.push({ who: 'me', text: String(v) }); q.respuesta = String(v);
+    if (['responsable', 'acompanante', 'pagadoPor', 'responsableCompra'].includes(q.campo)) v = /nadie/i.test(v) ? null : v;
+    if (['cadaDias', 'diaMes', 'monto'].includes(q.campo)) { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); v = Number.isFinite(n) ? n : it[q.campo]; }
     if (q.campo === 'hora') { const m = String(v).match(/(\d{1,2})(?::(\d{2}))?/); v = m ? z2(Math.min(23, +m[1])) + ':' + (m[2] || '00') : v; }
+    if (q.campo === 'horas') { const ms = [...String(v).matchAll(/(\d{1,2})(?::(\d{2}))?/g)]; v = ms.length ? ms.map((m) => z2(Math.min(23, +m[1])) + ':' + (m[2] || '00')) : it.horas; }
     it[q.campo] = v;
   }
   c.qi++;
@@ -559,118 +758,237 @@ function responder(valor, libre) {
   else toReview();
   clearInput(); render(); scrollEnd();
 }
-function toReview() {
-  const c = S.chat; c.phase = 'review';
-  c.msgs.push({ who: 'found', text: 'Esto voy a guardar:', items: c.result.items });
+function toReview() { const c = S.chat; c.phase = 'review'; c.msgs.push({ who: 'found', text: 'Esto voy a guardar:', items: c.result.items }); }
+const horaOk = (h) => (/^\d{1,2}:\d{2}$/.test(String(h || '')) ? z2(+String(h).split(':')[0]) + ':' + String(h).split(':')[1] : null);
+async function guardarItem(it, ctx) {
+  const p = paciente(); const f = hoy(); const P = { paciente_id: p.id };
+  switch (it.tipo) {
+    case 'consulta': {
+      const que = it.que_dijeron || null; const acomp = await colabId(it.acompanante);
+      if (ctx.eventoId) {
+        const o = { estado: 'realizado' }; if (que) o.que_dijeron = que; if (acomp) o.acompanante_colaborador_id = acomp;
+        return upd('eventos', ctx.eventoId, o);
+      }
+      const espId = await asegurar('especialidades', it.especialidad); const instId = await asegurarInst(it.institucion);
+      const medId = await asegurarMedico(it.medico, { especialidad_id: espId, institucion_id: instId });
+      const r = await crearEvento({ tipo: 'consulta', estado: 'realizado', fecha_hora: validDate(it.fecha) ? it.fecha : f, medico_id: medId, especialidad_id: espId, institucion_id: instId, acompanante: acomp, que_dijeron: que, carga_id: ctx.cargaId });
+      if (r) { ctx.eventoId = r.id; ctx.medicoId = medId; await upd('cargas', ctx.cargaId, { evento_id: r.id, tipo: 'relato_turno' }); }
+      return r;
+    }
+    case 'turno': {
+      if (!validDate(it.fecha)) return guardarItem({ ...it, tipo: 'sacar_turno' }, ctx);
+      const espId = it.tipoEvento === 'estudio' ? null : await asegurar('especialidades', it.especialidad);
+      const instId = await asegurarInst(it.institucion);
+      const medId = await asegurarMedico(it.medico, { especialidad_id: espId, institucion_id: instId });
+      let estId = null;
+      if (it.tipoEvento === 'estudio') { const e = await add('estudios', { ...P, nombre: it.especialidad || 'Estudio', estado: 'agendado', evento_pedido_id: ctx.eventoId || null, medico_solicitante_id: null, fecha_realizado: null, carga_id: ctx.cargaId }); estId = e ? e.id : null; }
+      return crearEvento({ tipo: ['consulta', 'estudio', 'sesion', 'otro'].includes(it.tipoEvento) ? it.tipoEvento : 'consulta', fecha_hora: fh(it.fecha, horaOk(it.hora)), medico_id: medId, especialidad_id: espId, institucion_id: instId, acompanante: await colabId(it.acompanante), motivo: it.motivo, indicaciones: it.indicaciones, estudio_id: estId, carga_id: ctx.cargaId });
+    }
+    case 'sacar_turno': {
+      const espId = await asegurar('especialidades', it.especialidad); const medId = await asegurarMedico(it.medico, { especialidad_id: espId });
+      return crearTarea({ tipo: 'sacar_turno', titulo: 'Pedir turno con ' + (it.especialidad || nomMedico(byId('medicos', medId)) || 'el médico'), descripcion: it.motivo, responsable_colaborador_id: await colabId(it.responsable), especialidad_id: espId, medico_id: medId, origen_evento_id: ctx.eventoId, origen_carga_id: ctx.cargaId });
+    }
+    case 'estudio': {
+      const ev = byId('eventos', ctx.eventoId);
+      const e = await add('estudios', { ...P, nombre: it.nombre || 'Estudio', estado: 'pedido', evento_pedido_id: ctx.eventoId || null, medico_solicitante_id: (ev && ev.medico_id) || ctx.medicoId || null, fecha_realizado: null, carga_id: ctx.cargaId });
+      if (!e) return null;
+      return crearTarea({ tipo: 'hacer_estudio', titulo: 'Sacar turno para ' + (it.nombre || 'el estudio'), responsable_colaborador_id: await colabId(it.responsable), estudio_id: e.id, origen_evento_id: ctx.eventoId, origen_carga_id: ctx.cargaId });
+    }
+    case 'tratamiento': {
+      let previo = null;
+      if (it.reemplaza) previo = delPac('tratamientos').find((t) => t.activo && (norm(t.medicamento).includes(norm(it.reemplaza)) || norm(it.reemplaza).includes(norm(t.medicamento))));
+      if (!previo) previo = delPac('tratamientos').find((t) => t.activo && it.medicamento && norm(t.medicamento) === norm(it.medicamento)) || null;
+      if (previo) {
+        await upd('tratamientos', previo.id, { activo: false, fecha_fin: f });
+        for (const t of delPac('tareas').filter((x) => x.origen_tratamiento_id === previo.id && x.tipo === 'dar_remedio' && activa(x))) await upd('tareas', t.id, { estado: 'hecha', recurrencia_hasta: addDays(f, -1), completada_por: await yoId(), completada_at: new Date().toISOString() });
+      }
+      const tr = await add('tratamientos', { ...P, tipo: 'medicacion', evento_id: ctx.eventoId || null, medicamento: it.medicamento || 'Remedio', dosis: it.dosis || null, frecuencia: it.frecuencia || null, sesiones_total: null, motivo: null, fecha_inicio: f, fecha_fin: validDate(it.hasta) ? it.hasta : null, activo: true, reemplaza_tratamiento_id: previo ? previo.id : null, carga_id: ctx.cargaId });
+      if (!tr) return null;
+      const horas = (Array.isArray(it.horas) ? it.horas : []).map(horaOk).filter(Boolean);
+      await crearTarea({ tipo: 'dar_remedio', modo: 'recurrente', titulo: [it.medicamento, it.dosis].filter(Boolean).join(' ') || 'Remedio', regla_recurrencia: regla({ freq: 'diaria', horas }), recurrencia_desde: f, recurrencia_hasta: validDate(it.hasta) ? it.hasta : null, responsable_colaborador_id: await colabId(it.responsable), origen_tratamiento_id: tr.id, origen_evento_id: ctx.eventoId, origen_carga_id: ctx.cargaId });
+      const yaCompra = previo && delPac('tareas').some((x) => x.tipo === 'comprar_retirar' && activa(x) && x.origen_tratamiento_id === previo.id);
+      if (it.comprar && !yaCompra) await crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: [it.medicamento, it.dosis].filter(Boolean).join(' '), regla_recurrencia: regla({ freq: 'diaria', cada: Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30 }), recurrencia_desde: f, responsable_colaborador_id: await colabId(it.responsableCompra || it.responsable), origen_tratamiento_id: tr.id, origen_carga_id: ctx.cargaId });
+      return tr;
+    }
+    case 'tarea': {
+      const fr = ['diaria', 'semanal', 'mensual', 'una_vez'].includes(it.frecuencia) ? it.frecuencia : 'diaria';
+      const tipo = ['tomar_control', 'actividad', 'tramite_prepaga', 'otra', 'dar_remedio'].includes(it.tipoTarea) ? it.tipoTarea : 'otra'; const h = horaOk(it.hora);
+      const base = { tipo, titulo: it.titulo || 'Tarea', responsable_colaborador_id: await colabId(it.responsable), origen_evento_id: ctx.eventoId, origen_carga_id: ctx.cargaId };
+      if (fr === 'una_vez') return crearTarea({ ...base, modo: 'unica', vence_at: fh(validDate(it.fecha) ? it.fecha : f, h) });
+      const dias = fr === 'semanal' && Array.isArray(it.dias) ? it.dias.map(Number).filter((d) => d >= 0 && d <= 6) : [];
+      return crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr === 'semanal' && !dias.length ? 'diaria' : fr, dias, diaMes: Number(it.diaMes) || parseISO(f).getDate(), horas: h ? [h] : [] }), recurrencia_desde: f, recurrencia_hasta: validDate(it.hasta) ? it.hasta : null });
+    }
+    case 'compra': {
+      const n = Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30;
+      return crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: it.titulo || 'Compra', regla_recurrencia: regla({ freq: 'diaria', cada: n }), recurrencia_desde: f, responsable_colaborador_id: await colabId(it.responsable), origen_carga_id: ctx.cargaId });
+    }
+    case 'medico': return asegurarMedico(it.nombre, { especialidad: it.especialidad, institucion: it.institucion, telefono: it.telefono });
+    case 'condicion': {
+      if (!it.nombre) return null;
+      if (delPac('condiciones').some((x) => norm(x.nombre) === norm(it.nombre))) return true;
+      return add('condiciones', { ...P, tipo: ['alergia', 'enfermedad', 'otra'].includes(it.tipoCondicion) ? it.tipoCondicion : 'otra', nombre: it.nombre, detalle: it.detalle || null, carpeta_id: null, activa: true });
+    }
+    case 'gasto': {
+      const m = Number(it.monto); if (!(m > 0)) return null;
+      return add('gastos', { ...P, fecha: validDate(it.fecha) ? it.fecha : f, monto: m, moneda: 'ARS', categoria: CATEGORIAS[it.categoria] ? it.categoria : 'otro', concepto: it.concepto || 'Gasto', lugar: it.lugar || null, pagado_por_colaborador_id: await colabId(it.pagadoPor), comprobante_documento_id: null, tarea_id: null, evento_id: ctx.eventoId || null, carga_id: ctx.cargaId });
+    }
+    case 'nota': return it.texto ? add('notas_parte', { ...P, autor_colaborador_id: await yoId(), fecha: f, texto: it.texto }) : null;
+  }
+  return null;
 }
 async function guardarTodo() {
-  const c = S.chat; const p = persona(); const f = hoy(); let n = 0; const writes = [];
-  for (const it of c.result.items) {
-    if (it.tipo === 'consulta') {
-      const data = { especialidad: it.especialidad || null, medico: it.medico || null, institucion: it.institucion || null, resumen: it.resumen || null, acompana: it.acompana || null, estado: 'realizado' };
-      const tid = c.result.turnoAsociadoId;
-      if (tid) { Object.keys(data).forEach((k) => { if (data[k] == null) delete data[k]; }); writes.push(upd('turnos', tid, data)); }
-      else writes.push(add('turnos', { ...data, personaId: p.id, fecha: validDate(it.fecha) ? it.fecha : f }));
-    } else if (it.tipo === 'turno') {
-      const fe = validDate(it.fecha) ? it.fecha : null;
-      writes.push(add('turnos', { personaId: p.id, especialidad: it.especialidad || null, medico: it.medico || null, institucion: it.institucion || null, fecha: fe, hora: it.hora || null, estado: fe && it.estado !== 'por_pedir' ? 'pedido' : 'por_pedir', responsable: it.responsable || null, acompana: it.acompana || null }));
-    } else if (it.tipo === 'tarea') {
-      const fr = ['diaria', 'semanal', 'mensual', 'una_vez'].includes(it.frecuencia) ? it.frecuencia : 'diaria';
-      writes.push(add('tareas', { personaId: p.id, titulo: it.titulo || 'Tarea', tipo: it.tipoTarea || 'control', frecuencia: fr, dias: fr === 'semanal' && Array.isArray(it.dias) ? it.dias.map(Number).filter((d) => d >= 0 && d <= 6) : null, diaMes: fr === 'mensual' ? Number(it.diaMes) || parseISO(f).getDate() : null, fecha: fr === 'una_vez' ? (validDate(it.fecha) ? it.fecha : f) : null, hora: it.hora || null, desde: f, hasta: validDate(it.hasta) ? it.hasta : null, responsable: it.responsable || null, activa: true }));
-    } else if (it.tipo === 'compra') {
-      const cd = Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30;
-      writes.push(add('compras', { personaId: p.id, item: it.item || 'Compra', tipo: it.tipoCompra || 'medicamento', conReceta: !!it.conReceta, cadaDias: cd, proximaFecha: addDays(f, cd), responsable: it.responsable || null, historial: [] }));
-    } else if (it.tipo === 'medico') {
-      if (!delPersona(S.data.medicos).some((m) => String(m.nombre).toLowerCase() === String(it.nombre).toLowerCase())) writes.push(add('medicos', { personaId: p.id, nombre: it.nombre || 'Médico', especialidad: it.especialidad || null, institucion: it.institucion || null, telefono: it.telefono || null }));
-    } else if (it.tipo === 'dato_persona') {
-      const campo = it.campo; const v = String(it.valor || '').trim(); if (!v) continue;
-      if (campo === 'alergias' || campo === 'enfermedades') writes.push(upd('personas', p.id, { [campo]: Array.from(new Set([...(p[campo] || []), v])) }));
-      else if (campo === 'obraSocial' || campo === 'edad') writes.push(upd('personas', p.id, { [campo]: campo === 'edad' ? (parseInt(v, 10) || v) : v }));
-      else continue;
-    }
-    n++;
-  }
-  c.phase = 'saving'; render();
-  const res = await Promise.all(writes);
-  const ok = res.filter((r) => r !== null).length;
-  await add('cargas', { personaId: p.id, texto: c.texto || '', turnoAsociadoId: c.result.turnoAsociadoId || null, interpretado: c.result.items, pendientes: c.pendientes || [], guardados: ok });
-  c.phase = 'done';
-  c.msgs.push({ who: 'done', text: ok === writes.length ? 'Listo. Guardé ' + n + (n === 1 ? ' cosa.' : ' cosas.') + (c.pendientes && c.pendientes.length ? ' Quedó para más tarde: ' + c.pendientes.join(' ') : '') : 'Guardé ' + ok + ' de ' + writes.length + '. Lo que falló lo podés cargar a mano.' });
+  const c = S.chat; c.phase = 'saving'; render();
+  const evId = c.result.eventoAsociadoId || null;
+  const cargaId = await nuevaCarga(evId ? 'relato_turno' : 'novedad', 'texto', c.texto, { evento_id: evId, preguntas: c.result.preguntas.map((q) => ({ pregunta: q.pregunta, respuesta: q.respuesta ?? null })) });
+  if (!cargaId) { c.phase = 'review'; c.msgs.push({ who: 'bot', text: 'No pude guardar. Probá de nuevo.' }); render(); return; }
+  const ctx = { cargaId, eventoId: evId, medicoId: null };
+  const orden = c.result.items.slice().sort((a, b) => (a.tipo === 'consulta' ? -1 : 0) - (b.tipo === 'consulta' ? -1 : 0));
+  let ok = 0;
+  for (const it of orden) { try { if (await guardarItem(it, ctx)) ok++; } catch (e) { /* sigue con el resto */ } }
+  const n = orden.length; c.phase = 'done';
+  c.msgs.push({ who: 'done', text: ok === n ? 'Listo. Guardé ' + n + (n === 1 ? ' cosa.' : ' cosas.') + ' Le avisamos a cada responsable.' + (c.pendientes && c.pendientes.length ? ' Quedó para más tarde: ' + c.pendientes.join(' ') : '') : 'Guardé ' + ok + ' de ' + n + '. Lo que falló lo podés cargar a mano.' });
   render(); scrollEnd();
 }
 function clearInput() { const el = document.getElementById('chatInput'); if (el) { el.value = ''; el.dataset.fresh = '1'; } }
 function scrollEnd() { requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })); }
 
-// ---------- hojas (formularios) ----------
+// ---------- hojas (formularios y detalles) ----------
 const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (String(cur ?? '') === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>';
-const respSelect = (id, cur) => '<select id="' + id + '">' + opt('', 'Nadie todavía', cur || '') + miembros().map((n) => opt(n, n, cur)).join('') + '</select>';
-function sheetHead(title, back) { return '<div class="row between"><button class="btn link" data-a="cerrar">' + svg(back ? 'back' : 'x', 22) + (back ? 'Volver' : 'Cerrar') + '</button></div><span class="h1">' + esc(title) + '</span>'; }
+const colabSelect = (id, cur, vacio) => '<select id="' + id + '">' + opt('', vacio || 'Nadie todavía', cur || '') + colabs().map((c) => opt(c.id, c.nombre, cur)).join('') + '</select>';
+const sel = (id, obj, cur) => '<select id="' + id + '">' + Object.entries(obj).map(([k, l]) => opt(k, l, cur)).join('') + '</select>';
+const inp = (id, label, value, type, ph) => '<label class="f">' + label + '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value || '') + '" data-fresh="1"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></label>';
+function sheetHead(title, back) { return '<div class="row between"><button class="btn link" data-a="' + (back ? 'volver' : 'cerrar') + '">' + svg(back ? 'back' : 'x', 22) + (back ? 'Volver' : 'Cerrar') + '</button></div><span class="h1">' + esc(title) + '</span>'; }
+const fila = (k, v) => '<div><span class="sub">' + esc(k) + '</span><div style="font-weight:600">' + v + '</div></div>';
+
+function sheetFicha() {
+  const p = paciente(); const conds = delPac('condiciones').filter((c) => c.activa !== false);
+  const alergias = conds.filter((c) => c.tipo === 'alergia'); const otras = conds.filter((c) => c.tipo !== 'alergia');
+  const trats = delPac('tratamientos').filter((t) => t.activo);
+  const cobs = delPac('paciente_coberturas').filter((c) => c.vigente !== false).sort((a, b) => (b.es_principal ? 1 : 0) - (a.es_principal ? 1 : 0));
+  const conts = delPac('contactos_emergencia').slice().sort((a, b) => (a.orden || 9) - (b.orden || 9));
+  const cab = delPac('paciente_medicos').find((x) => x.es_cabecera); const mcab = cab ? byId('medicos', cab.medico_id) : null;
+  const ed = edad(p.fecha_nacimiento);
+  let h = sheetHead('Ficha de emergencia') + '<div><span class="big">' + esc(nombrePac(p)) + '</span><div>' + esc([ed != null ? ed + ' años' : null, p.grupo_sanguineo ? 'Grupo ' + p.grupo_sanguineo : null].filter(Boolean).join(' · ') || 'Faltan la edad y el grupo sanguíneo') + '</div></div>';
+  h += '<section class="card" style="background:var(--danger-bg);border:2px solid var(--danger-line);box-shadow:none"><span class="kicker" style="color:var(--danger-ink)">Alergias</span>'
+    + (alergias.length ? alergias.map((a) => '<span class="big">' + esc(a.nombre) + '</span>' + (a.detalle ? '<span>' + esc(a.detalle) + '</span>' : '')).join('') : '<span>No hay alergias cargadas.</span>') + '</section>';
+  h += '<section class="card">' + fila('Enfermedades y otros datos', otras.length ? otras.map((c) => esc(c.nombre) + (c.detalle ? ' <span class="sub">(' + esc(c.detalle) + ')</span>' : '')).join('<br>') : '<span class="sub">Nada cargado</span>')
+    + fila('Remedios que toma', trats.length ? trats.map((t) => esc([t.medicamento, t.dosis].filter(Boolean).join(' ')) + (t.frecuencia ? ' <span class="sub">· ' + esc(t.frecuencia) + '</span>' : '')).join('<br>') : '<span class="sub">Nada cargado</span>')
+    + fila('Cobertura', cobs.length ? cobs.map((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return esc([en.nombre, pl.nombre && pl.nombre !== 'Sin plan' ? 'plan ' + pl.nombre : null].filter(Boolean).join(' · ')) + (c.nro_afiliado ? ' <span class="sub">· N.º ' + esc(c.nro_afiliado) + '</span>' : ''); }).join('<br>') : '<span class="sub">Nada cargado</span>') + '</section>';
+  h += '<span class="h2">A quién llamar</span>' + (conts.length ? conts.map((c, i) => '<a class="btn' + (i ? ' ghost' : '') + '" style="justify-content:flex-start;min-height:64px" href="tel:' + esc(String(c.telefono || '').replace(/[^\d+]/g, '')) + '">' + svg('phone', 24) + '<span style="text-align:left">' + esc(c.nombre) + (c.vinculo ? ', ' + esc(c.vinculo) : '') + '<br><span style="font-weight:400;font-size:15px">' + esc([c.nota, c.telefono].filter(Boolean).join(' · ')) + '</span></span></a>').join('') : '<p class="empty">No hay contactos cargados.</p>')
+    + (mcab ? '<a class="btn ghost" style="justify-content:flex-start;min-height:64px" href="tel:' + esc(String(mcab.telefono_institucional || '').replace(/[^\d+]/g, '')) + '">' + svg('phone', 24) + '<span style="text-align:left">' + esc(nomMedico(mcab)) + '<br><span style="font-weight:400;font-size:15px">Médico de cabecera' + (mcab.telefono_institucional ? ' · ' + esc(mcab.telefono_institucional) : '') + '</span></span></a>' : '');
+  return h + '<button class="btn ghost" data-a="sheet" data-v="perfil" data-back="ficha">Editar estos datos</button>';
+}
+function sheetPerfil() {
+  const p = paciente();
+  let h = sheetHead('Datos de ' + p.nombre, true)
+    + '<div class="card"><span class="h2">Datos básicos</span>' + inp('pNom', 'Nombre', p.nombre) + inp('pApe', 'Apellido', p.apellido) + inp('pNac', 'Fecha de nacimiento', p.fecha_nacimiento, 'date') + inp('pGrupo', 'Grupo sanguíneo', p.grupo_sanguineo, 'text', 'Ej.: 0+') + inp('pTel', 'Su celular (si usa)', p.telefono, 'tel') + '<button class="btn" data-a="guardarPaciente">Guardar</button></div>';
+  const conds = delPac('condiciones');
+  h += '<div class="card"><span class="h2">Alergias y enfermedades</span>' + conds.map((c) => '<div class="row between"><span>' + esc((c.tipo === 'alergia' ? 'Alergia: ' : '') + c.nombre) + (c.detalle ? ' <span class="sub">(' + esc(c.detalle) + ')</span>' : '') + '</span><button class="btn small ghost" data-a="borrar" data-col="condiciones" data-id="' + esc(c.id) + '">Quitar</button></div>').join('')
+    + '<label class="f">Tipo' + sel('cTipo', { alergia: 'Alergia', enfermedad: 'Enfermedad', otra: 'Otro dato (marcapasos, audífonos…)' }, 'alergia') + '</label>' + inp('cNom', 'Qué', '', 'text', 'Ej.: Penicilina') + inp('cDet', 'Detalle (opcional)', '', 'text', 'Ej.: le da urticaria') + '<button class="btn ghost" data-a="nuevaCond">Agregar</button></div>';
+  const cobs = delPac('paciente_coberturas');
+  h += '<div class="card"><span class="h2">Coberturas</span>' + cobs.map((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return '<div class="row between"><span>' + esc([en.nombre, pl.nombre].filter(Boolean).join(' · ')) + (c.es_principal ? ' <span class="tag">Principal</span>' : '') + '</span><button class="btn small ghost" data-a="borrar" data-col="paciente_coberturas" data-id="' + esc(c.id) + '">Quitar</button></div>'; }).join('')
+    + inp('cobEnt', 'Nombre', '', 'text', 'Ej.: PAMI, OSDE') + '<label class="f">Tipo' + sel('cobTipo', COBERTURAS, 'obra_social') + '</label>' + inp('cobPlan', 'Plan (opcional)', '', 'text', 'Ej.: 210') + inp('cobAfil', 'N.º de afiliado (opcional)', '') + '<button class="btn ghost" data-a="nuevaCob">Agregar</button></div>';
+  const conts = delPac('contactos_emergencia').slice().sort((a, b) => (a.orden || 9) - (b.orden || 9));
+  h += '<div class="card"><span class="h2">A quién llamar en una emergencia</span>' + conts.map((c) => '<div class="row between"><span>' + esc(c.nombre) + ' <span class="sub">' + esc(c.telefono || '') + '</span></span><button class="btn small ghost" data-a="borrar" data-col="contactos_emergencia" data-id="' + esc(c.id) + '">Quitar</button></div>').join('')
+    + inp('ctNom', 'Nombre', '', 'text', 'Ej.: Marta') + inp('ctVinc', 'Qué es', '', 'text', 'Ej.: vecina') + inp('ctTel', 'Teléfono', '', 'tel') + inp('ctNota', 'Nota (opcional)', '', 'text', 'Ej.: tiene llave') + '<button class="btn ghost" data-a="nuevoContacto">Agregar</button></div>';
+  return h;
+}
+function sheetEvento(e) {
+  const med = byId('medicos', e.medico_id); const f = fechaDe(e.fecha_hora);
+  const tareas = S.data.tareas.filter((t) => t.origen_evento_id === e.id); const trats = S.data.tratamientos.filter((t) => t.evento_id === e.id); const ests = S.data.estudios.filter((x) => x.evento_pedido_id === e.id);
+  const cargas = S.data.cargas.filter((c) => c.evento_id === e.id);
+  let h = sheetHead(tituloEvento(e)) + '<div class="card"><span class="tag' + (e.estado === 'agendado' && f < hoy() ? ' warn' : '') + '" style="align-self:flex-start">' + esc({ agendado: f < hoy() ? 'Ya fue: falta contar' : 'Pedido', realizado: 'Realizado', cancelado: 'Cancelado', ausente: 'No fue' }[e.estado] || e.estado) + '</span>'
+    + '<span>' + esc(cap(fechaLarga(f))) + (horaDe(e.fecha_hora) ? ', ' + esc(horaDe(e.fecha_hora)) : '') + '</span><span class="sub">' + esc([nomMedico(med), nomInst(e.institucion_id)].filter(Boolean).join(' · ') || 'Sin médico ni lugar') + '</span>'
+    + (e.motivo ? '<span>Motivo: ' + esc(e.motivo) + '</span>' : '') + (e.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(e.indicaciones) + '</span>' : '')
+    + '<span>' + (e.acompanante_colaborador_id ? (e.estado === 'realizado' ? 'Fue con ' : 'Va con ') + esc(nombreColab(e.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span></div>';
+  if (e.que_dijeron) h += '<div class="card"><span class="h2">Qué dijo el médico</span><span>' + esc(e.que_dijeron) + '</span>' + (cargas.length ? '<span class="sub">Lo contó ' + esc([...new Set(cargas.map((c) => nombreColab(c.colaborador_id)).filter(Boolean))].join(' y ') || 'alguien') + '.</span>' : '') + '</div>';
+  if (tareas.length || trats.length || ests.length) {
+    h += '<span class="h2">Qué salió de este turno</span>'
+      + trats.map((t) => '<div class="card"><span class="kicker">' + (t.reemplaza_tratamiento_id ? 'Cambio de remedio' : 'Remedio') + '</span><b>' + esc([t.medicamento, t.dosis].filter(Boolean).join(' ')) + '</b>' + (t.frecuencia ? '<span class="sub">' + esc(t.frecuencia) + '</span>' : '') + '</div>').join('')
+      + ests.map((x) => '<div class="card"><span class="kicker">Estudio</span><b>' + esc(x.nombre) + '</b><span class="sub">' + esc({ pedido: 'Pedido: falta sacar turno', agendado: 'Tiene turno', realizado: 'Hecho', con_resultado: 'Con resultado', cancelado: 'Cancelado' }[x.estado] || x.estado) + '</span></div>').join('')
+      + tareas.map((t) => '<div class="card' + (t.estado === 'libre' ? ' warn' : '') + '"><b>' + esc(t.titulo) + '</b><span class="sub">' + esc(t.estado === 'hecha' ? 'Hecho' : respTexto(t.responsable_colaborador_id)) + '</span></div>').join('');
+  }
+  if (e.estado === 'agendado' && f <= hoy()) h += '<button class="btn" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button>';
+  if (e.estado === 'realizado') h += '<button class="btn ghost" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Sumar algo que se acordaron</button>';
+  if (e.estado === 'agendado') h += '<label class="f">¿Quién acompaña?' + colabSelect('evAcomp', e.acompanante_colaborador_id, 'Nadie todavía') + '</label><button class="btn ghost" data-a="guardarAcomp" data-id="' + esc(e.id) + '">Guardar quién acompaña</button>'
+    + (S.confirm === 'cancelar' ? '<div class="card warn"><span>¿Cancelar este turno?</span><div class="row"><button class="btn dark" data-a="cancelarEvento" data-id="' + esc(e.id) + '">Sí, cancelar</button><button class="btn ghost" data-a="confirm" data-v="">No</button></div></div>' : '<button class="btn link" data-a="confirm" data-v="cancelar">Cancelar el turno</button>');
+  return h;
+}
+function sheetTurno(s) {
+  const t = s.tarea ? byId('tareas', s.tarea) : null; const est = t && t.estudio_id ? byId('estudios', t.estudio_id) : null;
+  const esp = t ? (est ? est.nombre : nomEsp(t.especialidad_id) || '') : ''; const med = t ? nomMedico(byId('medicos', t.medico_id)) || '' : '';
+  return sheetHead(t ? 'Cargar el turno' : 'Cargar un turno')
+    + (t ? '<span class="sub">Para: ' + esc(t.titulo) + '. Al guardarlo, esa tarea queda hecha.</span>' : '')
+    + '<label class="f">¿Qué es?' + sel('tTipo', { consulta: 'Una consulta', estudio: 'Un estudio', sesion: 'Una sesión (kinesio, quimio…)', otro: 'Otra cosa' }, est ? 'estudio' : 'consulta') + '</label>'
+    + inp('tEsp', 'Especialidad o estudio', esp, 'text', 'Ej.: Cardiología') + inp('tMed', 'Médico (opcional)', med) + inp('tInst', 'Lugar (opcional)', '')
+    + '<div class="row"><label class="f grow">Fecha<input type="date" id="tFecha" data-fresh="1"></label><label class="f grow">Hora<input type="time" id="tHora" data-fresh="1"></label></div>'
+    + (t ? '' : '<span class="hint">Si todavía no tiene fecha, dejala vacía: queda en "Falta pedir".</span>')
+    + inp('tMot', 'Motivo (opcional)', t ? t.descripcion : '', 'text', 'Ej.: por el dolor de rodilla') + inp('tInd', 'Qué hacer antes (opcional)', '', 'text', 'Ej.: ir en ayunas')
+    + (t ? '' : '<label class="f">Si falta pedirlo, ¿quién se encarga?' + colabSelect('tResp', yo() ? yo().id : '') + '</label>')
+    + '<label class="f">¿Quién acompaña?' + colabSelect('tAcomp', '', 'Nadie todavía') + '</label><button class="btn" data-a="guardarTurno">Guardar</button>';
+}
+function sheetTarea() {
+  const dias = S.onb.dias || []; const fr = S.onb.freq || 'diaria';
+  return sheetHead('Agregar una tarea') + inp('taTit', '¿Qué hay que hacer?', '', 'text', 'Ej.: Enalapril 10 mg')
+    + '<label class="f">¿Qué es?<select id="taTipo">' + Object.entries(TIPO_TAREA).map(([k, l]) => opt(k, l, S.onb.ttipo || 'dar_remedio')).join('') + '</select></label>'
+    + ((S.onb.ttipo || 'dar_remedio') === 'dar_remedio' ? inp('taDosis', 'Dosis (opcional)', '', 'text', 'Ej.: 10 mg, un comprimido') + '<span class="hint">Queda también en "Remedios que toma" de la ficha de emergencia.</span>' : '')
+    + '<label class="f">¿Cada cuánto?<select id="taFreq">' + opt('diaria', 'Todos los días', fr) + opt('semanal', 'Algunos días de la semana', fr) + opt('mensual', 'Una vez por mes', fr) + opt('una_vez', 'Una sola vez', fr) + '</select></label>'
+    + (fr === 'semanal' ? '<div class="days" role="group" aria-label="Días">' + DIAS_C.map((d, i) => '<button data-a="dia7" data-v="' + i + '" aria-pressed="' + dias.includes(i) + '">' + d + '</button>').join('') + '</div>' : '')
+    + (fr === 'mensual' ? '<label class="f">Día del mes<input type="number" id="taDiaMes" min="1" max="31" value="1"></label>' : '')
+    + (fr === 'una_vez' ? '<label class="f">Fecha<input type="date" id="taFecha" value="' + hoy() + '"></label>' : '')
+    + '<div class="row"><label class="f grow">Hora<input type="time" id="taHora"></label>' + (fr !== 'una_vez' ? '<label class="f grow">Otra hora (opcional)<input type="time" id="taHora2"></label>' : '') + '</div>'
+    + (fr !== 'una_vez' ? '<label class="f">Hasta (opcional)<input type="date" id="taHasta"></label>' : '')
+    + '<label class="f">¿A quién le toca?' + colabSelect('taResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
+}
 function renderSheet() {
-  const s = S.sheet; let h = '<div class="wrap">';
-  if (s.v === 'personas') {
-    h += sheetHead('¿A quién querés ver?') + S.data.personas.map((p) => '<button class="card" style="text-align:left;cursor:pointer;' + (persona() && p.id === persona().id ? 'border:3px solid var(--accent)' : '') + '" data-a="persona" data-id="' + esc(p.id) + '"><span class="big">' + esc(p.nombre) + '</span><span class="sub">' + esc(p.relacion || '') + (p.ejemplo ? ' · ejemplo' : '') + '</span></button>').join('')
-      + '<div class="card"><span class="h2">Agregar a alguien</span><label class="f">Nombre<input type="text" id="npNombre"></label><label class="f">¿Quién es para vos?<input type="text" id="npRel" placeholder="Ej.: papá"></label><button class="btn" data-a="nuevaPersona">Agregar</button></div>';
-  } else if (s.v === 'quien') {
-    h += sheetHead('Ajustes') + renderBaseCard() + '<span class="h2">¿Quién sos?</span><span class="sub">En este celular, lo que marques queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
-      + '<div class="chips">' + S.data.miembros.map((m) => '<button' + (m.nombre === quien() ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(m.nombre) + '">' + esc(m.nombre) + (m.rol === 'cuidador' ? ' (cuidador/a)' : '') + '</button>').join('') + '</div>'
-      + '<div class="card"><span class="h2">Sumar a alguien que ayuda</span><label class="f">Nombre<input type="text" id="nmNombre"></label><label class="f">Rol<select id="nmRol">' + opt('familia', 'Familia', 'familia') + opt('cuidador', 'Cuidador o cuidadora', '') + '</select></label><button class="btn" data-a="nuevoMiembro">Sumar</button></div>' + renderEjemplosCard();
-  } else if (s.v === 'turno') {
-    const t = s.id ? S.data.turnos.find((x) => x.id === s.id) : null;
-    if (t && !s.edit) {
-      h += sheetHead(t.especialidad || 'Turno') + '<div class="card"><span>' + esc(cap(fechaLarga(t.fecha))) + (t.hora ? ', ' + esc(t.hora) : '') + '</span><span class="sub">' + esc([t.medico, t.institucion].filter(Boolean).join(' · ') || 'Sin médico ni lugar') + '</span><span class="tag' + (t.estado === 'por_pedir' ? ' warn' : '') + '" style="align-self:flex-start">' + ({ por_pedir: 'Falta pedir', pedido: 'Pedido', realizado: 'Realizado' }[t.estado] || t.estado) + '</span>'
-        + (t.resumen ? '<span><b>Cómo le fue:</b> ' + esc(t.resumen) + '</span>' : '') + '<span>' + esc(respTexto(t.responsable)) + (t.acompana ? ' · Acompaña ' + esc(t.acompana) : '') + '</span></div>'
-        + (t.estado !== 'realizado' && validDate(t.fecha) && t.fecha <= hoy() ? '<button class="btn" data-a="contar" data-id="' + esc(t.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button>' : '')
-        + '<button class="btn ghost" data-a="editTurno">Editar</button>';
-    } else {
-      h += sheetHead(t ? 'Editar turno' : 'Cargar un turno', !!t)
-        + '<label class="f">Especialidad<input type="text" id="tEsp" value="' + esc(t ? t.especialidad || '' : '') + '" data-fresh="1" placeholder="Ej.: Cardiología"></label>'
-        + '<label class="f">Médico<input type="text" id="tMed" value="' + esc(t ? t.medico || '' : '') + '" data-fresh="1"></label>'
-        + '<label class="f">Lugar<input type="text" id="tInst" value="' + esc(t ? t.institucion || '' : '') + '" data-fresh="1"></label>'
-        + '<div class="row"><label class="f grow">Fecha<input type="date" id="tFecha" value="' + esc(t ? t.fecha || '' : '') + '" data-fresh="1"></label><label class="f grow">Hora<input type="time" id="tHora" value="' + esc(t ? t.hora || '' : '') + '" data-fresh="1"></label></div>'
-        + '<label class="f">Estado<select id="tEstado">' + opt('pedido', 'Pedido', t ? t.estado : 'pedido') + opt('por_pedir', 'Falta pedir', t ? t.estado : '') + opt('realizado', 'Ya fue', t ? t.estado : '') + '</select></label>'
-        + '<label class="f">¿Quién se encarga?' + respSelect('tResp', t ? t.responsable : '') + '</label>'
-        + '<label class="f">¿Quién acompaña?' + respSelect('tAcomp', t ? t.acompana : '') + '</label>'
-        + '<button class="btn" data-a="guardarTurno">Guardar</button>';
-    }
-  } else if (s.v === 'tarea') {
-    const dias = S.onb.dias || [];
-    h += sheetHead('Agregar una tarea') + '<label class="f">¿Qué hay que hacer?<input type="text" id="taTit" placeholder="Ej.: Enalapril 10 mg"></label>'
-      + '<label class="f">Tipo<select id="taTipo">' + opt('medicamento', 'Remedio', 'medicamento') + opt('ejercicio', 'Ejercicio', '') + opt('control', 'Control (presión, glucemia…)', '') + opt('tramite', 'Trámite', '') + '</select></label>'
-      + '<label class="f">¿Cada cuánto?<select id="taFreq" data-a="freq">' + opt('diaria', 'Todos los días', S.onb.freq || 'diaria') + opt('semanal', 'Algunos días de la semana', S.onb.freq) + opt('mensual', 'Una vez por mes', S.onb.freq) + opt('una_vez', 'Una sola vez', S.onb.freq) + '</select></label>'
-      + (S.onb.freq === 'semanal' ? '<div class="days" role="group" aria-label="Días">' + DIAS_C.map((d, i) => '<button data-a="dia7" data-v="' + i + '" aria-pressed="' + dias.includes(i) + '">' + d + '</button>').join('') + '</div>' : '')
-      + (S.onb.freq === 'mensual' ? '<label class="f">Día del mes<input type="number" id="taDiaMes" min="1" max="31" value="1"></label>' : '')
-      + (S.onb.freq === 'una_vez' ? '<label class="f">Fecha<input type="date" id="taFecha" value="' + hoy() + '"></label>' : '')
-      + '<label class="f">Hora<input type="time" id="taHora"></label><label class="f">Hasta (opcional)<input type="date" id="taHasta"></label>'
-      + '<label class="f">¿A quién le toca?' + respSelect('taResp', quien()) + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
+  const s = S.sheet; let h = '<div class="wrap">'; const p = paciente();
+  if (s.v === 'pacientes') {
+    h += sheetHead('¿A quién querés ver?') + S.data.pacientes.map((x) => '<button class="card" style="text-align:left;cursor:pointer;' + (p && x.id === p.id ? 'border:3px solid var(--accent)' : '') + '" data-a="paciente" data-id="' + esc(x.id) + '"><span class="big">' + esc(nombrePac(x)) + '</span><span class="sub">' + esc(S.data.colaboradores.filter((c) => c.paciente_id === x.id).map((c) => c.nombre).join(', ') || 'Sin colaboradores') + (x.ejemplo ? ' · ejemplo' : '') + '</span></button>').join('')
+      + '<div class="card"><span class="h2">Agregar a alguien que cuidás</span>' + inp('npNom', 'Nombre', '') + inp('npApe', 'Apellido', '') + '<label class="f">¿Qué sos de esa persona?' + vincSelect('npVinc', 'hijo_a') + '</label><button class="btn" data-a="nuevoPaciente">Agregar</button></div>';
+  } else if (s.v === 'ajustes') {
+    h += sheetHead('Ajustes') + renderBaseCard() + '<span class="h2">¿Quién sos?</span><span class="sub">Lo que marques en este celular queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
+      + '<div class="chips">' + colabs().map((c) => '<button' + (norm(c.nombre) === norm(quien()) ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(c.nombre) + '">' + esc(c.nombre) + '</button>').join('') + '</div>'
+      + '<span class="h2">Quién ayuda con ' + esc(p.nombre) + '</span>' + colabs().map((c) => '<div class="card"><b>' + esc(c.nombre) + '</b><span class="sub">' + esc([VINCULOS[c.vinculo] || c.vinculo, PERMISOS[c.permiso] || c.permiso, ALCANCES[c.alcance] || c.alcance].join(' · ')) + '</span></div>').join('')
+      + '<div class="card"><span class="h2">Sumar a alguien</span>' + inp('ncNom', 'Nombre', '') + '<label class="f">¿Qué es de ' + esc(p.nombre) + '?' + vincSelect('ncVinc', 'hijo_a') + '</label><label class="f">¿Qué puede ver?' + sel('ncAlc', ALCANCES, 'todo') + '</label><label class="f">¿Qué puede hacer?' + sel('ncPerm', PERMISOS, 'editor') + '</label><span class="hint">En esta prueba todos ven todo: el permiso queda guardado, pero la app todavía no lo aplica.</span><button class="btn" data-a="nuevoColab">Sumar</button></div>' + renderEjemplosCard();
+  } else if (s.v === 'ficha') h += sheetFicha();
+  else if (s.v === 'perfil') h += sheetPerfil();
+  else if (s.v === 'evento') { const e = byId('eventos', s.id); h += e ? sheetEvento(e) : sheetHead('Turno') + '<p class="empty">Este turno ya no existe.</p>'; }
+  else if (s.v === 'turno') h += sheetTurno(s);
+  else if (s.v === 'tarea') h += sheetTarea();
+  else if (s.v === 'asignar') {
+    const t = byId('tareas', s.id);
+    h += sheetHead('¿Quién se encarga?') + (t ? '<span class="big">' + esc(t.titulo) + '</span><label class="f">Persona' + colabSelect('asResp', t.responsable_colaborador_id) + '</label><button class="btn" data-a="guardarAsignar" data-id="' + esc(t.id) + '">Guardar</button>' : '<p class="empty">Esta tarea ya no existe.</p>');
   } else if (s.v === 'compra') {
-    h += sheetHead('Agregar una compra') + '<label class="f">¿Qué hay que comprar?<input type="text" id="coItem" placeholder="Ej.: Enalapril 10 mg"></label>'
-      + '<label class="f">Tipo<select id="coTipo">' + opt('medicamento', 'Remedio', 'medicamento') + opt('cuidado', 'Ítem de cuidado', '') + '</select></label>'
-      + '<label class="row" style="font-weight:600"><input type="checkbox" id="coReceta" style="width:28px;height:28px"> Necesita receta</label>'
-      + '<label class="f">¿Cada cuántos días se compra?<input type="number" id="coCada" min="1" value="30"></label>'
-      + '<label class="f">¿Quién se encarga?' + respSelect('coResp', quien()) + '</label><button class="btn" data-a="guardarCompra">Guardar</button>';
+    const trats = delPac('tratamientos').filter((t) => t.activo);
+    h += sheetHead('Agregar una compra') + inp('coItem', '¿Qué hay que comprar?', '', 'text', 'Ej.: Protectores descartables')
+      + (trats.length ? '<label class="f">¿Es uno de sus remedios?<select id="coTrat">' + opt('', 'No', '') + trats.map((t) => opt(t.id, [t.medicamento, t.dosis].filter(Boolean).join(' '), '')).join('') + '</select></label>' : '')
+      + '<label class="f">¿Cada cuántos días se compra?<input type="number" id="coCada" min="1" value="30"></label><label class="f">¿Cuándo toca la próxima compra?<input type="date" id="coDesde" value="' + hoy() + '"></label>'
+      + '<label class="f">¿Quién se encarga?' + colabSelect('coResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarCompra">Guardar</button>';
+  } else if (s.v === 'gasto') {
+    h += sheetHead('Anotar un gasto') + inp('gaCon', '¿En qué?', '', 'text', 'Ej.: Enalapril') + '<label class="f">¿Cuánto?<input type="number" id="gaMonto" inputmode="decimal" min="0"></label>'
+      + '<label class="f">Tipo de gasto' + sel('gaCat', CATEGORIAS, 'remedios') + '</label>' + inp('gaLugar', 'Dónde (opcional)', '', 'text', 'Ej.: Farmacia')
+      + '<label class="f">¿Quién pagó?' + colabSelect('gaPor', yo() ? yo().id : '', 'No sé') + '</label><label class="f">Fecha<input type="date" id="gaFecha" value="' + hoy() + '"></label><button class="btn" data-a="guardarGasto">Guardar</button>';
+  } else if (s.v === 'medicoNuevo') {
+    h += sheetHead('Agregar un médico') + inp('meNom', 'Nombre', '', 'text', 'Ej.: Dra. Paula Ríos') + inp('meEsp', 'Especialidad', '') + inp('meInst', 'Dónde atiende', '') + inp('meTel', 'Teléfono de la secretaría', '', 'tel')
+      + '<label class="f">Nota de la familia (opcional)<textarea id="meNota" rows="2" placeholder="Ej.: prefiere recibir los estudios por email"></textarea></label><label class="row" style="font-weight:600"><input type="checkbox" id="meCab" style="width:28px;height:28px"> Es su médico de cabecera</label><button class="btn" data-a="guardarMedico">Guardar</button>';
   } else if (s.v === 'medico') {
-    h += sheetHead('Agregar un médico') + '<label class="f">Nombre<input type="text" id="meNom" placeholder="Ej.: Dra. Paula Ríos"></label><label class="f">Especialidad<input type="text" id="meEsp"></label><label class="f">Lugar<input type="text" id="meInst"></label><label class="f">Teléfono<input type="tel" id="meTel"></label><button class="btn" data-a="guardarMedico">Guardar</button>';
+    const pm = byId('paciente_medicos', s.id); const m = pm ? byId('medicos', pm.medico_id) || {} : {};
+    h += sheetHead(nomMedico(m) || 'Médico') + (pm ? '<div class="card">' + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '') + '<span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ') || 'Sin especialidad ni lugar') + '</span>'
+      + (m.telefono_institucional ? '<a class="btn" href="tel:' + esc(String(m.telefono_institucional).replace(/[^\d+]/g, '')) + '">' + svg('phone', 22) + 'Llamar a la secretaría</a>' : '<span class="sub">Sin teléfono cargado</span>') + '</div>'
+      + '<label class="f">Nota de la familia<textarea id="pmNota" rows="3" data-fresh="1">' + esc(pm.nota || '') + '</textarea></label><span class="hint">Solo la ve la familia. Los datos del médico son compartidos con otras familias.</span><button class="btn ghost" data-a="guardarNotaMed" data-id="' + esc(pm.id) + '">Guardar la nota</button>'
+      + (pm.es_cabecera ? '' : '<button class="btn ghost" data-a="cabecera" data-id="' + esc(pm.id) + '">Es su médico de cabecera</button>') : '<p class="empty">Ya no está.</p>');
   } else if (s.v === 'manual') {
     h += sheetHead('Cargar a mano') + '<span class="sub">Si preferís no usar el chat.</span>'
-      + [['turno', 'Un turno'], ['tarea', 'Una tarea que se repite'], ['compra', 'Una compra'], ['medico', 'Un médico']].map(([v, l]) => '<button class="btn ghost block" data-a="sheet" data-v="' + v + '">' + l + '</button>').join('');
+      + [['turno', 'Un turno'], ['tarea', 'Una tarea o un remedio'], ['compra', 'Una compra que se repite'], ['gasto', 'Un gasto'], ['medicoNuevo', 'Un médico'], ['perfil', 'Alergias, coberturas o contactos']].map(([v, l]) => '<button class="btn ghost block" data-a="sheet" data-v="' + v + '">' + l + '</button>').join('');
   }
   return h + '</div>';
 }
 const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
 
-
 // ---------- copia en Google Sheets ----------
+// Una pestaña por tabla, con las mismas columnas que db/nosune.dbml (más ejemplo y los datos de quién y cuándo).
 const SHEETS = 'Google Sheets';
-const SHEET_COLS = {
-  personas: ['id', 'nombre', 'relacion', 'edad', 'alergias', 'enfermedades', 'obraSocial', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  miembros: ['id', 'nombre', 'rol', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  turnos: ['id', 'personaId', 'especialidad', 'medico', 'institucion', 'fecha', 'hora', 'estado', 'responsable', 'acompana', 'resumen', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  tareas: ['id', 'personaId', 'titulo', 'tipo', 'frecuencia', 'dias', 'diaMes', 'fecha', 'hora', 'desde', 'hasta', 'responsable', 'activa', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  registros: ['id', 'tareaId', 'personaId', 'fecha', 'hechoPor', 'hora', 'hechoEn'],
-  compras: ['id', 'personaId', 'item', 'tipo', 'conReceta', 'cadaDias', 'proximaFecha', 'responsable', 'historial', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  medicos: ['id', 'personaId', 'nombre', 'especialidad', 'institucion', 'telefono', 'ejemplo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-  cargas: ['id', 'personaId', 'texto', 'turnoAsociadoId', 'interpretado', 'pendientes', 'guardados', 'creadoEn', 'actualizadoPor']
-};
+const SHEET_COLS = Object.fromEntries(COLS.map((c) => [c, ['id'].concat(FIELDS[c], META)]));
 S.sync = { state: 'idle', at: null, msg: '', dirty: false, timer: null };
 function celda(v) {
   if (v == null) return '';
@@ -679,10 +997,10 @@ function celda(v) {
   return "'" + String(v);
 }
 function filasDe(c) {
-  const docs = S.data[c].slice().sort((a, b) => String(a.creadoEn || a.hechoEn || '').localeCompare(String(b.creadoEn || b.hechoEn || '')));
+  const docs = S.data[c].slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
   return [SHEET_COLS[c]].concat(docs.map((d) => SHEET_COLS[c].map((k) => celda(d[k]))));
 }
-const hashKey = () => 'sheetHashes.' + (S.cfg && S.cfg.spreadsheetId);
+const hashKey = () => 'sheetHashes2.' + (S.cfg && S.cfg.spreadsheetId);
 function programarSync() {
   if (!S.mcp || !S.cfg || !S.cfg.spreadsheetId || !S.ready) return;
   clearTimeout(S.sync.timer); S.sync.timer = setTimeout(() => sincronizar(false), 2500);
@@ -698,7 +1016,7 @@ async function sincronizar(forzar) {
   try {
     for (const c of pend) {
       const filas = filasDe(c);
-      await S.mcp.callTool(SHEETS, 'batch_clear_values', { spreadsheetId: id, ranges: ["'" + c + "'!A1:Z"] });
+      await S.mcp.callTool(SHEETS, 'batch_clear_values', { spreadsheetId: id, ranges: ["'" + c + "'!A1:AZ"] });
       await S.mcp.callTool(SHEETS, 'update_values', { spreadsheetId: id, range: "'" + c + "'!A1", values: filas });
       hashes[c] = JSON.stringify(filas); LS.set(hashKey(), hashes);
     }
@@ -725,7 +1043,7 @@ function renderBaseCard() {
     : st.state === 'error' ? st.msg
     : st.at ? 'Al día. Última copia: ' + st.at + '.' : 'Se copia sola después de cada cambio.';
   return '<div class="card"><span class="row">' + svg('sheet', 26) + '<span class="h2 grow">Base de datos en Google Sheets</span></span>'
-    + '<span class="sub">Todo lo que cargás se copia a la planilla <b>' + esc(S.cfg.titulo || 'Nosune') + '</b> de tu Drive, con una pestaña por tabla.</span>'
+    + '<span class="sub">Todo lo que cargás se copia a la planilla <b>' + esc(S.cfg.titulo || 'Nosune') + '</b> de tu Drive, con una pestaña por tabla del modelo de datos.</span>'
     + '<span' + (st.state === 'error' ? ' style="color:var(--warn-ink);font-weight:600"' : ' class="sub"') + '>' + esc(estado) + '</span>'
     + '<a class="btn" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Abrir la planilla</a>'
     + (S.mcp ? '<button class="btn ghost" data-a="syncAhora"' + (st.state === 'syncing' ? ' disabled' : '') + '>Copiar ahora</button>' : '') + '</div>';
@@ -741,123 +1059,252 @@ function renderEjemplosCard() {
 // ---------- datos de ejemplo ----------
 async function seed() {
   if (!S.db) { toast('No hay base de datos en esta vista.'); return; }
-  const f = hoy(); const E = { ejemplo: true };
-  if (!S.data.miembros.some((m) => m.nombre === 'Juan')) await add('miembros', { ...E, nombre: 'Juan', rol: 'familia' });
-  if (!S.data.miembros.some((m) => m.nombre === 'Laura')) await add('miembros', { ...E, nombre: 'Laura', rol: 'cuidador' });
-  const pr = await add('personas', { ...E, nombre: 'Rosa', relacion: 'mamá', edad: 78, alergias: ['Penicilina'], enfermedades: ['Hipertensión'], obraSocial: null });
-  if (!pr) return; const pid = pr.id; S.persona = pid; LS.set('persona', pid);
-  const yo = quien() || null;
-  await Promise.all([
-    add('medicos', { ...E, personaId: pid, nombre: 'Dra. Paula Ríos', especialidad: 'Clínica médica', institucion: 'Hospital (ejemplo)', telefono: null }),
-    add('medicos', { ...E, personaId: pid, nombre: 'Dr. Martín Sosa', especialidad: 'Cardiología', institucion: 'Sanatorio (ejemplo)', telefono: null }),
-    add('turnos', { ...E, personaId: pid, especialidad: 'Cardiología', medico: 'Dr. Martín Sosa', institucion: 'Sanatorio (ejemplo)', fecha: addDays(f, 5), hora: '10:30', estado: 'pedido', responsable: 'Juan', acompana: 'Juan' }),
-    add('turnos', { ...E, personaId: pid, especialidad: 'Traumatología', medico: null, institucion: null, fecha: null, hora: null, estado: 'por_pedir', responsable: null, acompana: null }),
-    add('turnos', { ...E, personaId: pid, especialidad: 'Dermatología', medico: 'Dra. Sofía Paz', institucion: null, fecha: addDays(f, -2), hora: '15:00', estado: 'pedido', responsable: yo, acompana: yo }),
-    add('tareas', { ...E, personaId: pid, titulo: 'Enalapril 10 mg', tipo: 'medicamento', frecuencia: 'diaria', hora: '08:00', desde: addDays(f, -7), hasta: null, responsable: 'Laura', activa: true }),
-    add('tareas', { ...E, personaId: pid, titulo: 'Enalapril 10 mg', tipo: 'medicamento', frecuencia: 'diaria', hora: '20:00', desde: addDays(f, -7), hasta: null, responsable: 'Laura', activa: true }),
-    add('tareas', { ...E, personaId: pid, titulo: 'Ejercicios de rodilla', tipo: 'ejercicio', frecuencia: 'diaria', hora: '17:00', desde: addDays(f, -7), hasta: null, responsable: yo, activa: true }),
-    add('tareas', { ...E, personaId: pid, titulo: 'Armar el pastillero de la semana', tipo: 'tramite', frecuencia: 'semanal', dias: [0], hora: '11:00', desde: addDays(f, -7), hasta: null, responsable: 'Juan', activa: true }),
-    add('compras', { ...E, personaId: pid, item: 'Enalapril 10 mg', tipo: 'medicamento', conReceta: true, cadaDias: 30, proximaFecha: addDays(f, 4), responsable: 'Laura', historial: [] }),
-    add('compras', { ...E, personaId: pid, item: 'Protectores descartables', tipo: 'cuidado', conReceta: false, cadaDias: 30, proximaFecha: addDays(f, 9), responsable: yo, historial: [] })
-  ]);
+  if (!quien()) { toast('Primero decinos cómo te llamás.'); return; }
+  toast('Cargando datos de ejemplo…');
+  const f = hoy(); const E = { ejemplo: true }; const A = (col, o) => add(col, { ...E, ...o }); const ahora = new Date().toISOString();
+  const pr = await A('pacientes', { nombre: 'Rosa', apellido: 'Gómez', fecha_nacimiento: (new Date().getFullYear() - 78) + '-03-14', grupo_sanguineo: '0+', zona: null, telefono: null, email: null });
+  if (!pr) return; const P = { paciente_id: pr.id }; S.paciente = pr.id; LS.set('paciente', pr.id);
+  const C = (o) => A('colaboradores', { ...P, usuario_id: null, invitado_por: S.uid || null, estado: 'aceptada', ...o });
+  const yoC = await C({ nombre: quien(), vinculo: 'hijo_a', permiso: 'admin', alcance: 'todo', usuario_id: S.uid || null, invitado_por: null });
+  const juan = await C({ nombre: 'Juan', vinculo: 'hijo_a', permiso: 'editor', alcance: 'todo' });
+  const laura = await C({ nombre: 'Laura', vinculo: 'cuidadora', permiso: 'editor', alcance: 'solo_tareas' });
+  if (!yoC || !juan || !laura) return;
+  const cm = await A('cargas', { ...P, colaborador_id: yoC.id, tipo: 'manual', canal: 'formulario', evento_id: null, texto: 'Datos de ejemplo', preguntas: null, estado: 'confirmada', confirmada_at: ahora });
+  await A('condiciones', { ...P, tipo: 'alergia', nombre: 'Penicilina', detalle: 'Le da urticaria', carpeta_id: null, activa: true });
+  await A('condiciones', { ...P, tipo: 'enfermedad', nombre: 'Hipertensión', detalle: null, carpeta_id: null, activa: true });
+  const ent = await asegurar('entidades_cobertura', 'PAMI', { ...E, tipo: 'pami', codigo_sss: null });
+  const plan = S.data.planes.find((x) => x.entidad_id === ent && x.nombre === 'Sin plan') || await A('planes', { entidad_id: ent, nombre: 'Sin plan' });
+  await A('paciente_coberturas', { ...P, plan_id: plan.id, nro_afiliado: '15-0000000-00', es_principal: true, vigente: true });
+  await A('contactos_emergencia', { ...P, colaborador_id: juan.id, nombre: 'Juan', vinculo: 'hijo', telefono: '11 0000-0001', nota: 'Vive cerca', orden: 1 });
+  await A('contactos_emergencia', { ...P, colaborador_id: null, nombre: 'Marta', vinculo: 'vecina', telefono: '11 0000-0002', nota: 'Tiene llave', orden: 2 });
+  const esp = {}; for (const n of ['Clínica médica', 'Cardiología', 'Dermatología', 'Traumatología']) esp[n] = await asegurar('especialidades', n, E);
+  const inst = {}; for (const n of ['Hospital (ejemplo)', 'Sanatorio (ejemplo)', 'Laboratorio (ejemplo)']) inst[n] = await asegurarInst(n, E);
+  const med = async (nombre, apellido, e, i, cab, nota) => { const m = await A('medicos', { nombre, apellido, matricula_nacional: null, email: null, telefono_institucional: '11 0000-0100', fuente: 'usuario', estado_verificacion: 'sin_verificar' }); await A('paciente_medicos', { ...P, medico_id: m.id, especialidad_id: esp[e], institucion_id: inst[i], es_cabecera: cab, nota }); return m.id; };
+  const rios = await med('Dra. Paula', 'Ríos', 'Clínica médica', 'Hospital (ejemplo)', true, 'Prefiere recibir los estudios por email antes de la consulta.');
+  const sosa = await med('Dr. Martín', 'Sosa', 'Cardiología', 'Sanatorio (ejemplo)', false, null);
+  const paz = await med('Dra. Sofía', 'Paz', 'Dermatología', 'Hospital (ejemplo)', false, null);
+  const Ev = (o) => crearEvento({ extra: E, ...P, ...o });
+  const clin = await Ev({ tipo: 'consulta', estado: 'realizado', fecha_hora: fh(addDays(f, -12), '10:00'), medico_id: rios, especialidad_id: esp['Clínica médica'], institucion_id: inst['Hospital (ejemplo)'], acompanante: juan.id, que_dijeron: 'La presión sube a la noche: aumentó el Enalapril de 5 a 10 mg. Por el dolor de rodilla tiene que verla un traumatólogo. Pidió un análisis de sangre.', carga_id: cm.id });
+  await Ev({ tipo: 'consulta', fecha_hora: fh(addDays(f, 5), '10:30'), medico_id: sosa, especialidad_id: esp['Cardiología'], institucion_id: inst['Sanatorio (ejemplo)'], acompanante: juan.id, motivo: 'Control de presión', carga_id: cm.id });
+  await Ev({ tipo: 'consulta', fecha_hora: fh(addDays(f, -2), '15:00'), medico_id: paz, especialidad_id: esp['Dermatología'], institucion_id: inst['Hospital (ejemplo)'], acompanante: yoC.id, carga_id: cm.id });
+  const est = await A('estudios', { ...P, nombre: 'Análisis de sangre', estado: 'agendado', evento_pedido_id: clin.id, medico_solicitante_id: rios, fecha_realizado: null, carga_id: cm.id });
+  await Ev({ tipo: 'estudio', fecha_hora: fh(addDays(f, 6), '07:30'), institucion_id: inst['Laboratorio (ejemplo)'], acompanante: juan.id, indicaciones: 'Ir en ayunas', estudio_id: est.id, carga_id: cm.id });
+  const T = (o) => crearTarea({ extra: E, ...P, confirmada_por: yoC.id, ...o });
+  const enaAnt = await A('tratamientos', { ...P, tipo: 'medicacion', evento_id: null, medicamento: 'Enalapril', dosis: '5 mg', frecuencia: 'cada 12 horas', sesiones_total: null, motivo: 'Hipertensión', fecha_inicio: addDays(f, -200), fecha_fin: addDays(f, -12), activo: false, reemplaza_tratamiento_id: null, carga_id: cm.id });
+  const ena = await A('tratamientos', { ...P, tipo: 'medicacion', evento_id: clin.id, medicamento: 'Enalapril', dosis: '10 mg', frecuencia: 'cada 12 horas', sesiones_total: null, motivo: 'Hipertensión', fecha_inicio: addDays(f, -12), fecha_fin: null, activo: true, reemplaza_tratamiento_id: enaAnt.id, carga_id: cm.id });
+  const cal = await A('tratamientos', { ...P, tipo: 'medicacion', evento_id: null, medicamento: 'Calcio + vitamina D', dosis: '1 comprimido', frecuencia: 'a la noche', sesiones_total: null, motivo: null, fecha_inicio: addDays(f, -60), fecha_fin: null, activo: true, reemplaza_tratamiento_id: null, carga_id: cm.id });
+  const tEna = await T({ tipo: 'dar_remedio', modo: 'recurrente', titulo: 'Enalapril 10 mg', regla_recurrencia: regla({ freq: 'diaria', horas: ['08:00', '20:00'] }), recurrencia_desde: addDays(f, -12), responsable_colaborador_id: laura.id, origen_tratamiento_id: ena.id, origen_evento_id: clin.id });
+  await T({ tipo: 'dar_remedio', modo: 'recurrente', titulo: 'Calcio + vitamina D', regla_recurrencia: regla({ freq: 'diaria', horas: ['21:00'] }), recurrencia_desde: addDays(f, -60), responsable_colaborador_id: juan.id, origen_tratamiento_id: cal.id });
+  await T({ tipo: 'sacar_turno', titulo: 'Pedir turno con traumatología', descripcion: 'Por el dolor de rodilla', especialidad_id: esp['Traumatología'], origen_evento_id: clin.id });
+  await T({ tipo: 'actividad', modo: 'recurrente', titulo: 'Ejercicios de rodilla', regla_recurrencia: regla({ freq: 'diaria', horas: ['17:00'] }), recurrencia_desde: addDays(f, -7), responsable_colaborador_id: yoC.id, origen_carga_id: cm.id });
+  const tPres = await T({ tipo: 'tomar_control', modo: 'recurrente', titulo: 'Tomar la presión', regla_recurrencia: regla({ freq: 'diaria', horas: ['18:00'] }), recurrencia_desde: addDays(f, -12), responsable_colaborador_id: laura.id, origen_evento_id: clin.id });
+  await T({ tipo: 'otra', modo: 'recurrente', titulo: 'Armar el pastillero de la semana', regla_recurrencia: regla({ freq: 'semanal', dias: [0], horas: ['11:00'] }), recurrencia_desde: addDays(f, -30), responsable_colaborador_id: juan.id, origen_carga_id: cm.id });
+  const cEna = await T({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: 'Enalapril 10 mg', regla_recurrencia: regla({ freq: 'diaria', cada: 30 }), recurrencia_desde: addDays(f, -26), responsable_colaborador_id: laura.id, origen_tratamiento_id: ena.id });
+  await T({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: 'Protectores descartables', regla_recurrencia: regla({ freq: 'diaria', cada: 30 }), recurrencia_desde: addDays(f, 9), responsable_colaborador_id: yoC.id, origen_carga_id: cm.id });
+  const R = (t, fp, o) => put('tarea_registros', regId(t.id, fp), { ...E, tarea_id: t.id, fecha_programada: fp, registrado_at: ahora, nota: null, ...o });
+  await R(tEna, addDays(f, -1) + 'T08:00', { estado: 'hecha', registrado_por: laura.id });
+  await R(tEna, addDays(f, -1) + 'T20:00', { estado: 'hecha', registrado_por: juan.id });
+  await R(tPres, addDays(f, -1) + 'T18:00', { estado: 'hecha', registrado_por: laura.id, nota: '130/80' });
+  await R(cEna, addDays(f, -26) + 'T00:00', { estado: 'hecha', registrado_por: juan.id });
+  await A('gastos', { ...P, fecha: addDays(f, -26), monto: 18500, moneda: 'ARS', categoria: 'remedios', concepto: 'Enalapril 10 mg', lugar: 'Farmacia', pagado_por_colaborador_id: juan.id, comprobante_documento_id: null, tarea_id: cEna.id, evento_id: null, carga_id: cm.id });
+  await A('gastos', { ...P, fecha: addDays(f, -2), monto: 7000, moneda: 'ARS', categoria: 'consultas', concepto: 'Bono de consulta', lugar: 'Dermatología', pagado_por_colaborador_id: yoC.id, comprobante_documento_id: null, tarea_id: null, evento_id: null, carga_id: cm.id });
+  await A('notas_parte', { ...P, autor_colaborador_id: laura.id, fecha: addDays(f, -1), texto: 'Durmió bien la siesta. Al mediodía comió poco y dijo que le dolía la rodilla.' });
   toast('Cargamos datos de ejemplo.'); S.sheet = null; S.view = 'inicio'; location.hash = '#inicio'; render();
 }
 async function borrarEjemplos() {
   const xs = []; COLS.forEach((c) => S.data[c].forEach((d) => { if (d.ejemplo) xs.push([c, d.id]); }));
-  await Promise.all(xs.map(([c, id]) => del(c, id)));
-  // los registros de tareas de ejemplo también se van
-  const tids = new Set(S.data.tareas.filter((t) => t.ejemplo).map((t) => t.id));
-  await Promise.all(S.data.registros.filter((r) => tids.has(r.tareaId)).map((r) => del('registros', r.id)));
+  for (const [c, id] of xs) await del(c, id);
   S.confirm = null; toast('Borramos los datos de ejemplo.'); render();
 }
 
 // ---------- acciones ----------
+const necesitaQuien = () => { if (quien()) return false; S.sheet = { v: 'ajustes' }; render(); return true; };
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return;
   const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
-  const f = hoy(); const p = persona();
+  const f = hoy(); const p = paciente();
   switch (a) {
-    case 'sheet': S.sheet = { v, id: id || null }; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; } render(); window.scrollTo(0, 0); break;
-    case 'cerrar': S.sheet = null; render(); break;
-    case 'persona': S.persona = id; LS.set('persona', id); S.sheet = null; S.chat = null; render(); break;
-    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'quien')) S.sheet = null; render(); break;
-    case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } if (!S.data.miembros.some((m) => m.nombre === n)) await add('miembros', { nombre: n, rol: 'familia', uid: S.uid || null }); S.quien = n; LS.set('quien', n); render(); break; }
-    case 'onbPersona': case 'nuevaPersona': {
-      const n = val(a === 'onbPersona' ? 'onbPersona' : 'npNombre'); const r = val(a === 'onbPersona' ? 'onbRelacion' : 'npRel');
-      if (!n) { toast('Escribí el nombre.'); break; }
-      const ref = await add('personas', { nombre: n, relacion: r || null, alergias: [], enfermedades: [], obraSocial: null, edad: null });
-      if (ref) { S.persona = ref.id; LS.set('persona', ref.id); S.sheet = null; S.chat = null; toast('Creamos el perfil de ' + n + '.'); render(); }
+    case 'sheet': S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null, back: b.dataset.back || (S.sheet && S.sheet.v !== v ? S.sheet.v : null) }; S.confirm = null; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; S.onb.ttipo = 'dar_remedio'; } render(); window.scrollTo(0, 0); break;
+    case 'cerrar': S.sheet = null; S.confirm = null; render(); break;
+    case 'volver': S.sheet = S.sheet && S.sheet.back ? { v: S.sheet.back } : null; render(); break;
+    case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
+    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'ajustes')) S.sheet = null; render(); break;
+    case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } S.quien = n; LS.set('quien', n); render(); break; }
+    case 'nuevoPaciente': {
+      const onb = !S.sheet; const n = val(onb ? 'onbNom' : 'npNom'); if (!n) { toast('Escribí el nombre.'); break; }
+      const r = await add('pacientes', { nombre: n, apellido: val(onb ? 'onbApe' : 'npApe') || null, fecha_nacimiento: null, grupo_sanguineo: null, zona: null, telefono: null, email: null });
+      if (!r) break;
+      await add('colaboradores', { paciente_id: r.id, usuario_id: S.uid || null, nombre: quien(), vinculo: val(onb ? 'onbVinc' : 'npVinc') || 'otro', permiso: 'admin', alcance: 'todo', estado: 'aceptada', invitado_por: null });
+      S.paciente = r.id; LS.set('paciente', r.id); S.sheet = null; S.chat = null; toast('Creamos el perfil de ' + n + '.'); render(); break;
+    }
+    case 'nuevoColab': {
+      const n = val('ncNom'); if (!n) { toast('Escribí el nombre.'); break; }
+      if (colabs().some((c) => norm(c.nombre) === norm(n))) { toast(n + ' ya está.'); break; }
+      await add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: n, vinculo: val('ncVinc') || 'otro', permiso: val('ncPerm') || 'editor', alcance: val('ncAlc') || 'todo', estado: 'pendiente', invitado_por: S.uid || null });
+      toast('Sumamos a ' + n + '.'); render(); break;
+    }
+    case 'seed': await seed(); break;
+    case 'encargo': { if (necesitaQuien()) break; await upd('tareas', id, { responsable_colaborador_id: await yoId(), estado: 'tomada' }); toast('Listo, te encargás vos. Le avisamos a la familia.'); break; }
+    case 'guardarAsignar': { const r = val('asResp') || null; await upd('tareas', id, { responsable_colaborador_id: r, estado: r ? 'tomada' : 'libre' }); S.sheet = null; toast('Guardado.'); render(); break; }
+    case 'ttab': S.turnosTab = v; render(); break;
+    case 'ctab': S.comprasTab = v; render(); break;
+    case 'mine': S.mine = !S.mine; render(); break;
+    case 'dia': S.fecha = addDays(S.fecha, Number(v)); S.onb.notaKey = null; render(); break;
+    case 'hecho': {
+      if (necesitaQuien()) break;
+      const t = byId('tareas', id); if (!t) break;
+      if (t.modo === 'unica') {
+        if (t.estado === 'hecha') await upd('tareas', id, { estado: t.responsable_colaborador_id ? 'tomada' : 'libre', completada_por: null, completada_at: null });
+        else await upd('tareas', id, { estado: 'hecha', completada_por: await yoId(), completada_at: new Date().toISOString() });
+        break;
+      }
+      const r = registro(id, v);
+      if (r) { await del('tarea_registros', r.id); break; }
+      if (t.tipo === 'tomar_control') { S.onb.notaKey = regId(id, v); S.onb.notaEstado = 'hecha'; render(); break; }
+      await put('tarea_registros', regId(id, v), { tarea_id: id, fecha_programada: v, estado: 'hecha', registrado_por: await yoId(), registrado_at: new Date().toISOString(), nota: null });
       break;
     }
-    case 'nuevoMiembro': { const n = val('nmNombre'); if (!n) { toast('Escribí el nombre.'); break; } await add('miembros', { nombre: n, rol: val('nmRol') || 'familia' }); toast('Sumamos a ' + n + '.'); render(); break; }
-    case 'seed': await seed(); break;
-    case 'encargo': if (!quien()) { S.sheet = { v: 'quien' }; render(); break; } await upd(b.dataset.col, id, { responsable: quien() }); toast('Listo, te encargás vos.'); break;
-    case 'ttab': S.turnosTab = v; render(); break;
-    case 'mine': S.mine = !S.mine; render(); break;
-    case 'dia': S.fecha = addDays(S.fecha, Number(v)); render(); break;
-    case 'hecho': {
-      const r = registro(S.fecha, id);
-      if (r) await del('registros', r.id);
-      else { if (!quien()) { S.sheet = { v: 'quien' }; render(); break; } await put('registros', regId(S.fecha, id), { tareaId: id, personaId: p.id, fecha: S.fecha, hechoPor: quien(), hechoPorUid: S.uid || null, hora: nowHM(), hechoEn: new Date().toISOString() }); }
+    case 'omitir': if (necesitaQuien()) break; S.onb.notaKey = regId(id, v); S.onb.notaEstado = 'omitida'; render(); break;
+    case 'notaKey': S.onb.notaKey = null; render(); break;
+    case 'guardarReg': {
+      await put('tarea_registros', regId(id, v), { tarea_id: id, fecha_programada: v, estado: S.onb.notaEstado || 'hecha', registrado_por: await yoId(), registrado_at: new Date().toISOString(), nota: val('regNota') || null });
+      S.onb.notaKey = null; render(); break;
+    }
+    case 'guardarNota': {
+      if (necesitaQuien()) break; const t = val('notaParte'); if (!t) { toast('Escribí algo.'); break; }
+      const r = await add('notas_parte', { paciente_id: p.id, autor_colaborador_id: await yoId(), fecha: S.fecha, texto: t });
+      if (r) { const el = document.getElementById('notaParte'); if (el) { el.value = ''; el.dataset.fresh = '1'; } toast('Guardado.'); }
       break;
     }
     case 'comprando': S.onb.comprando = id || null; render(); break;
     case 'comprado': {
-      const c = S.data.compras.find((x) => x.id === id); if (!c) break;
-      const hist = (Array.isArray(c.historial) ? c.historial : []).concat([{ fecha: f, por: v }]).slice(-12);
-      await upd('compras', id, { historial: hist, proximaFecha: addDays(f, Number(c.cadaDias) || 30) });
-      S.onb.comprando = null; toast('Anotado: lo compró ' + v + '.'); render(); break;
+      const c = compras().find((x) => x.t.id === id); if (!c) break;
+      await put('tarea_registros', regId(id, c.prox + 'T00:00'), { tarea_id: id, fecha_programada: c.prox + 'T00:00', estado: 'hecha', registrado_por: v, registrado_at: new Date().toISOString(), nota: null });
+      S.onb.comprando = null; S.onb.gastoDe = { tareaId: id, por: v }; toast('Anotado: lo compró ' + (nombreColab(v) || 'alguien') + '.'); render(); break;
     }
+    case 'gastoCompra': {
+      const g = S.onb.gastoDe; const t = byId('tareas', id); const m = parseFloat(val('gMonto'));
+      if (!(m > 0)) { toast('Escribí cuánto salió, o tocá "No anotar".'); break; }
+      const cid = await nuevaCarga('manual', 'formulario', 'Gasto de una compra');
+      await add('gastos', { paciente_id: p.id, fecha: f, monto: m, moneda: 'ARS', categoria: t && t.origen_tratamiento_id ? 'remedios' : 'cuidado', concepto: t ? t.titulo : 'Compra', lugar: val('gLugar') || null, pagado_por_colaborador_id: g ? g.por : null, comprobante_documento_id: null, tarea_id: id, evento_id: null, carga_id: cid });
+      S.onb.gastoDe = null; toast('Gasto anotado.'); render(); break;
+    }
+    case 'gastoNo': S.onb.gastoDe = null; render(); break;
     case 'contar': S.sheet = null; newChat(id); S.view = 'cargar'; location.hash = '#cargar'; render(); break;
     case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
     case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
     case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;
     case 'resp': responder(v, false); break;
     case 'guardarTodo': await guardarTodo(); break;
-    case 'editTurno': S.sheet.edit = true; render(); break;
+    case 'guardarAcomp': await upd('eventos', id, { acompanante_colaborador_id: val('evAcomp') || null }); toast('Guardado.'); break;
+    case 'cancelarEvento': await upd('eventos', id, { estado: 'cancelado' }); S.sheet = null; S.confirm = null; toast('Turno cancelado.'); render(); break;
     case 'guardarTurno': {
-      const data = { especialidad: val('tEsp') || null, medico: val('tMed') || null, institucion: val('tInst') || null, fecha: val('tFecha') || null, hora: val('tHora') || null, estado: val('tEstado') || 'pedido', responsable: val('tResp') || null, acompana: val('tAcomp') || null };
-      if (!data.especialidad) { toast('Escribí la especialidad.'); break; }
-      if (data.estado === 'pedido' && !data.fecha) data.estado = 'por_pedir';
-      const r = S.sheet.id ? await upd('turnos', S.sheet.id, data) : await add('turnos', { ...data, personaId: p.id });
-      if (r !== null) { S.sheet = null; toast('Turno guardado.'); render(); }
+      if (necesitaQuien()) break;
+      const tipo = val('tTipo') || 'consulta'; const que = val('tEsp'); if (!que) { toast('Escribí la especialidad o el estudio.'); break; }
+      const tarea = S.sheet.tarea ? byId('tareas', S.sheet.tarea) : null; const fecha = val('tFecha');
+      if (tarea && !fecha) { toast('Elegí la fecha del turno.'); break; }
+      const cid = await nuevaCarga('manual', 'formulario', 'Turno cargado a mano');
+      const espId = tipo === 'estudio' ? null : await asegurar('especialidades', que); const instId = await asegurarInst(val('tInst'));
+      const medId = await asegurarMedico(val('tMed'), { especialidad_id: espId, institucion_id: instId });
+      if (!fecha) {
+        let estId = null;
+        if (tipo === 'estudio') { const e = await add('estudios', { paciente_id: p.id, nombre: que, estado: 'pedido', evento_pedido_id: null, medico_solicitante_id: null, fecha_realizado: null, carga_id: cid }); estId = e ? e.id : null; }
+        await crearTarea({ tipo: tipo === 'estudio' ? 'hacer_estudio' : 'sacar_turno', titulo: (tipo === 'estudio' ? 'Sacar turno para ' : 'Pedir turno con ') + que, descripcion: val('tMot'), responsable_colaborador_id: val('tResp') || null, especialidad_id: espId, medico_id: medId, estudio_id: estId, origen_carga_id: cid });
+        S.sheet = null; toast('Quedó en "Falta pedir".'); render(); break;
+      }
+      let estId = tarea && tarea.estudio_id ? tarea.estudio_id : null;
+      if (tipo === 'estudio' && !estId) { const e = await add('estudios', { paciente_id: p.id, nombre: que, estado: 'agendado', evento_pedido_id: null, medico_solicitante_id: null, fecha_realizado: null, carga_id: cid }); estId = e ? e.id : null; }
+      else if (estId) await upd('estudios', estId, { estado: 'agendado' });
+      const r = await crearEvento({ tipo, estado: 'agendado', fecha_hora: fh(fecha, val('tHora')), medico_id: medId, especialidad_id: espId || (tarea ? tarea.especialidad_id : null), institucion_id: instId, acompanante: val('tAcomp') || null, motivo: val('tMot'), indicaciones: val('tInd'), estudio_id: estId, origen_tarea_id: tarea ? tarea.id : null, carga_id: cid });
+      if (r && tarea) await upd('tareas', tarea.id, { estado: 'hecha', completada_por: await yoId(), completada_at: new Date().toISOString() });
+      if (r) { S.sheet = null; toast('Turno guardado.'); render(); }
       break;
     }
     case 'dia7': { const i = Number(v); const d = S.onb.dias || []; S.onb.dias = d.includes(i) ? d.filter((x) => x !== i) : d.concat(i).sort(); render(); break; }
     case 'guardarTarea': {
-      const fr = val('taFreq') || 'diaria'; const t = val('taTit'); if (!t) { toast('Escribí qué hay que hacer.'); break; }
+      if (necesitaQuien()) break;
+      const fr = val('taFreq') || 'diaria'; const t = val('taTit'); const tipo = val('taTipo') || 'otra';
+      if (!t) { toast('Escribí qué hay que hacer.'); break; }
       if (fr === 'semanal' && !(S.onb.dias || []).length) { toast('Elegí al menos un día.'); break; }
-      const r = await add('tareas', { personaId: p.id, titulo: t, tipo: val('taTipo') || 'control', frecuencia: fr, dias: fr === 'semanal' ? S.onb.dias : null, diaMes: fr === 'mensual' ? (parseInt(val('taDiaMes'), 10) || 1) : null, fecha: fr === 'una_vez' ? (val('taFecha') || f) : null, hora: val('taHora') || null, desde: f, hasta: val('taHasta') || null, responsable: val('taResp') || null, activa: true });
+      const cid = await nuevaCarga('manual', 'formulario', 'Tarea cargada a mano');
+      let trId = null;
+      if (tipo === 'dar_remedio') { const tr = await add('tratamientos', { paciente_id: p.id, tipo: 'medicacion', evento_id: null, medicamento: t, dosis: val('taDosis') || null, frecuencia: null, sesiones_total: null, motivo: null, fecha_inicio: f, fecha_fin: val('taHasta') || null, activo: true, reemplaza_tratamiento_id: null, carga_id: cid }); trId = tr ? tr.id : null; }
+      const horas = [val('taHora'), val('taHora2')].filter(Boolean);
+      const base = { tipo, titulo: t + (tipo === 'dar_remedio' && val('taDosis') ? ' ' + val('taDosis') : ''), responsable_colaborador_id: val('taResp') || null, origen_carga_id: cid, origen_tratamiento_id: trId };
+      const r = fr === 'una_vez'
+        ? await crearTarea({ ...base, modo: 'unica', vence_at: fh(val('taFecha') || f, val('taHora')) })
+        : await crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, diaMes: parseInt(val('taDiaMes'), 10) || 1, horas }), recurrencia_desde: f, recurrencia_hasta: val('taHasta') || null });
+      if (trId && r) await upd('tratamientos', trId, { frecuencia: freqTexto(byId('tareas', r.id) || { modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, horas }) }) });
       if (r) { S.sheet = null; toast('Tarea guardada.'); render(); }
       break;
     }
     case 'guardarCompra': {
-      const it = val('coItem'); if (!it) { toast('Escribí qué hay que comprar.'); break; }
-      const cd = parseInt(val('coCada'), 10) || 30;
-      const r = await add('compras', { personaId: p.id, item: it, tipo: val('coTipo') || 'medicamento', conReceta: !!(document.getElementById('coReceta') || {}).checked, cadaDias: cd, proximaFecha: addDays(f, cd), responsable: val('coResp') || null, historial: [] });
+      if (necesitaQuien()) break;
+      const it = val('coItem'); const trId = val('coTrat') || null; const tr = byId('tratamientos', trId);
+      if (!it && !tr) { toast('Escribí qué hay que comprar.'); break; }
+      const cid = await nuevaCarga('manual', 'formulario', 'Compra cargada a mano');
+      const r = await crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: it || [tr.medicamento, tr.dosis].filter(Boolean).join(' '), regla_recurrencia: regla({ freq: 'diaria', cada: parseInt(val('coCada'), 10) || 30 }), recurrencia_desde: val('coDesde') || f, responsable_colaborador_id: val('coResp') || null, origen_tratamiento_id: trId, origen_carga_id: cid });
       if (r) { S.sheet = null; toast('Compra guardada.'); render(); }
+      break;
+    }
+    case 'guardarGasto': {
+      if (necesitaQuien()) break;
+      const c = val('gaCon'); const m = parseFloat(val('gaMonto'));
+      if (!c || !(m > 0)) { toast('Escribí en qué y cuánto.'); break; }
+      const cid = await nuevaCarga('manual', 'formulario', 'Gasto cargado a mano');
+      const r = await add('gastos', { paciente_id: p.id, fecha: val('gaFecha') || f, monto: m, moneda: 'ARS', categoria: val('gaCat') || 'otro', concepto: c, lugar: val('gaLugar') || null, pagado_por_colaborador_id: val('gaPor') || null, comprobante_documento_id: null, tarea_id: null, evento_id: null, carga_id: cid });
+      if (r) { S.sheet = null; S.comprasTab = 'gastos'; toast('Gasto anotado.'); if (S.view !== 'compras') location.hash = '#compras'; render(); }
       break;
     }
     case 'guardarMedico': {
       const n = val('meNom'); if (!n) { toast('Escribí el nombre.'); break; }
-      const r = await add('medicos', { personaId: p.id, nombre: n, especialidad: val('meEsp') || null, institucion: val('meInst') || null, telefono: val('meTel') || null });
-      if (r) { S.sheet = null; toast('Médico guardado.'); render(); }
+      if (delPac('paciente_medicos').some((pm) => norm(nomMedico(byId('medicos', pm.medico_id))) === norm(n))) { toast('Ese médico ya está en la lista.'); break; }
+      const cab = !!(document.getElementById('meCab') || {}).checked;
+      if (cab) for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
+      const mid = await asegurarMedico(n, { especialidad: val('meEsp'), institucion: val('meInst'), telefono: val('meTel'), nota: val('meNota') || null, cabecera: cab });
+      if (mid) { S.sheet = null; S.turnosTab = 'medicos'; toast('Médico guardado.'); render(); }
       break;
     }
-    case 'copiar': try { await navigator.clipboard.writeText(v); toast('Copiado.'); } catch (e) { toast(v); } break;
-    case 'copiarTodo': {
-      const o = {}; COLS.forEach((c) => { o[c] = S.data[c]; });
-      try { await navigator.clipboard.writeText(JSON.stringify(o, null, 2)); toast('Copiamos toda la base como JSON.'); } catch (e) { toast('Tu navegador no dejó copiar.'); }
+    case 'guardarNotaMed': await upd('paciente_medicos', id, { nota: val('pmNota') || null }); toast('Nota guardada.'); break;
+    case 'cabecera': {
+      for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera && x.id !== id)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
+      await upd('paciente_medicos', id, { es_cabecera: true }); toast('Listo: es su médico de cabecera.'); break;
+    }
+    case 'guardarPaciente': {
+      const n = val('pNom'); if (!n) { toast('El nombre no puede quedar vacío.'); break; }
+      await upd('pacientes', p.id, { nombre: n, apellido: val('pApe') || null, fecha_nacimiento: val('pNac') || null, grupo_sanguineo: val('pGrupo') || null, telefono: val('pTel') || null }); toast('Guardado.'); break;
+    }
+    case 'nuevaCond': {
+      const n = val('cNom'); if (!n) { toast('Escribí qué.'); break; }
+      const r = await add('condiciones', { paciente_id: p.id, tipo: val('cTipo') || 'otra', nombre: n, detalle: val('cDet') || null, carpeta_id: null, activa: true });
+      if (r) { ['cNom', 'cDet'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregado.'); }
       break;
     }
+    case 'nuevaCob': {
+      const n = val('cobEnt'); if (!n) { toast('Escribí el nombre de la cobertura.'); break; }
+      const ent = await asegurar('entidades_cobertura', n, { tipo: val('cobTipo') || 'otra', codigo_sss: null }); const pn = val('cobPlan') || 'Sin plan';
+      const plan = S.data.planes.find((x) => x.entidad_id === ent && norm(x.nombre) === norm(pn)) || await add('planes', { entidad_id: ent, nombre: pn });
+      if (!plan) break;
+      const prim = !delPac('paciente_coberturas').some((x) => x.es_principal);
+      await add('paciente_coberturas', { paciente_id: p.id, plan_id: plan.id, nro_afiliado: val('cobAfil') || null, es_principal: prim, vigente: true });
+      ['cobEnt', 'cobPlan', 'cobAfil'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregada.'); break;
+    }
+    case 'nuevoContacto': {
+      const n = val('ctNom'); const t = val('ctTel'); if (!n || !t) { toast('Escribí el nombre y el teléfono.'); break; }
+      const c = colabs().find((x) => norm(x.nombre) === norm(n));
+      await add('contactos_emergencia', { paciente_id: p.id, colaborador_id: c ? c.id : null, nombre: n, vinculo: val('ctVinc') || null, telefono: t, nota: val('ctNota') || null, orden: delPac('contactos_emergencia').length + 1 });
+      ['ctNom', 'ctVinc', 'ctTel', 'ctNota'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregado.'); break;
+    }
+    case 'borrar': await del(b.dataset.col, id); break;
     case 'confirm': S.confirm = v || null; render(); break;
-    case 'borrarDoc': await del(b.dataset.col, id); S.confirm = null; render(); break;
     case 'borrarEjemplos': await borrarEjemplos(); break;
     case 'syncAhora': await sincronizar(true); break;
   }
 });
-document.addEventListener('change', (ev) => { if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); } });
-document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches && d.matches('details.col')) S.onb['open_' + d.dataset.col] = d.open; }, true);
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); }
+  if (ev.target.id === 'taTipo') { S.onb.ttipo = ev.target.value; render(); }
+});
 document.addEventListener('keydown', (ev) => { if (ev.target.id === 'chatInput' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(ev.target.value); } });
 document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; });
 

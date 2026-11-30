@@ -40,6 +40,11 @@ Enum permiso_carpeta {
   editor
 }
 
+Enum alcance_colaborador {
+  todo         [note: 'Ve todo lo del paciente, según su permiso']
+  solo_tareas  [note: 'Ve tareas, compras, el diario y la ficha de emergencia. No ve la historia clínica (eventos, documentos, carpetas). Ej: la cuidadora']
+}
+
 Enum estado_invitacion {
   pendiente
   aceptada
@@ -80,6 +85,8 @@ Enum estado_carpeta {
 
 Enum tipo_evento {
   consulta
+  estudio      [note: 'El turno para hacerse un estudio. El estudio en sí (su ciclo) vive en estudios']
+  sesion       [note: 'Una sesión de un tratamiento: quimio, kinesio, diálisis. Ver eventos.tratamiento_id']
   guardia
   internacion
   otro
@@ -111,6 +118,7 @@ Enum tipo_documento {
   resultado
   resumen
   autorizacion
+  comprobante  [note: 'Ticket o factura de un gasto']
 }
 
 Enum estado_validacion {
@@ -126,6 +134,10 @@ Enum tipo_tarea {
   comprar_retirar
   dar_remedio
   tramite_prepaga
+  tomar_control    [note: 'Medir presión, glucemia, peso']
+  actividad        [note: 'Ejercicios, caminar, kinesio en casa']
+  contar_como_fue  [note: 'Contar cómo le fue en un turno. Nace del evento y se asigna a quien acompañó']
+  otra
 }
 
 Enum modo_tarea {
@@ -154,6 +166,47 @@ Enum estado_transcripcion {
   error
 }
 
+Enum tipo_condicion {
+  alergia
+  enfermedad
+  otra        [note: 'Ej: marcapasos, embarazo, usa audífonos']
+}
+
+Enum tipo_tratamiento {
+  medicacion
+  sesiones    [note: 'Quimioterapia, kinesiología, diálisis: se cuenta por sesiones']
+  otro        [note: 'Dieta, oxígeno, curaciones']
+}
+
+Enum canal_carga {
+  audio
+  texto
+  foto
+  formulario  [note: 'La carga manual de respaldo']
+}
+
+Enum tipo_carga {
+  grabacion_consulta  [note: 'Se grabó la consulta mientras pasaba']
+  relato_turno        [note: 'El responsable cuenta cómo le fue, "como se lo contaría a sus hermanos"']
+  novedad             [note: 'Cualquier otra cosa que pasó, sin turno asociado']
+  manual              [note: 'Alta a mano de un turno, tarea, compra, gasto, etc.']
+}
+
+Enum estado_carga {
+  en_curso     [note: 'El chat está haciendo preguntas']
+  confirmada   [note: 'Alguien tocó "Sí, guardar"']
+  descartada
+}
+
+Enum categoria_gasto {
+  remedios
+  consultas
+  estudios
+  cuidado     [note: 'Cuidadora, pañales, insumos']
+  traslados
+  otro
+}
+
 Enum canal_turno {
   whatsapp
   portal
@@ -172,6 +225,8 @@ Enum tipo_notificacion {
   evento_manana
   documento_por_vencer
   documento_revisar
+  colaborador_se_sumo  [note: 'Para las novedades del inicio: "Juan se sumó"']
+  tarea_hecha          [note: 'Para las novedades del inicio: "Juan marcó el Enalapril de las 8"']
 }
 
 Enum accion_auditoria {
@@ -193,6 +248,7 @@ Table usuarios {
   apellido varchar
   telefono varchar
   proveedor_auth varchar [not null, note: 'google | magic_link. Sin contraseña propia']
+  acepta_avisos boolean [note: 'Respuesta a "¿Te avisamos cuando haya algo para hacer?". Null = todavía no respondió']
   created_at timestamp [not null, default: `now()`]
   deleted_at timestamp [note: 'Baja lógica previa al borrado definitivo']
 
@@ -202,7 +258,7 @@ Table usuarios {
 Table consentimientos {
   id uuid [pk]
   usuario_id uuid [not null]
-  tipo varchar [not null, note: 'terminos | datos_salud | grabacion_audio | uso_ia']
+  tipo varchar [not null, note: 'terminos | datos_salud | grabacion_audio | uso_ia. Se piden en el onboarding, entre crear la cuenta y elegir a quién cuidar; grabacion_audio se pide la primera vez que se graba']
   version varchar [not null, note: 'Versión del texto aceptado']
   aceptado_at timestamp [not null]
   revocado_at timestamp
@@ -254,12 +310,40 @@ Table pacientes {
   dni_cifrado text [note: 'Cifrado a nivel campo']
   dni_hash varchar [unique, note: 'Hash con clave secreta. Evita duplicados: si ya existe, se ofrece pedir invitación sin revelar datos']
   fecha_nacimiento date
+  grupo_sanguineo varchar [note: 'Ej: "0+". Para la ficha de emergencia']
   zona varchar
-  telefono varchar
+  telefono varchar [note: 'Respuesta a "¿Usa celular?" al agregar a alguien']
   email varchar
   created_by uuid [not null, note: 'Un paciente lo crea una sola persona; esa persona queda como colaborador admin']
   created_at timestamp [not null, default: `now()`]
   deleted_at timestamp
+
+  Note: 'La ficha de emergencia no es una tabla: se arma con pacientes + condiciones + tratamientos activos + paciente_coberturas (principal) + contactos_emergencia + el médico de cabecera (paciente_medicos)'
+}
+
+Table condiciones {
+  id uuid [pk]
+  paciente_id uuid [not null]
+  tipo tipo_condicion [not null]
+  nombre varchar [not null, note: 'Ej: "Penicilina", "Hipertensión"']
+  detalle text [note: 'Ej: "Le da urticaria"']
+  carpeta_id uuid [note: 'Si la enfermedad tiene su carpeta (ej: "Cáncer de mama")']
+  activa boolean [not null, default: true]
+  created_by uuid [not null]
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Alergias y enfermedades que se muestran en la ficha de emergencia'
+}
+
+Table contactos_emergencia {
+  id uuid [pk]
+  paciente_id uuid [not null]
+  colaborador_id uuid [note: 'Si el contacto es un colaborador. Null para un vecino o alguien sin cuenta']
+  nombre varchar [not null]
+  vinculo varchar [note: 'Ej: "hijo", "vecina"']
+  telefono varchar [not null]
+  nota varchar [note: 'Ej: "Vive cerca"']
+  orden int [not null, default: 1, note: 'A quién llamar primero']
 }
 
 Table paciente_coberturas {
@@ -281,6 +365,7 @@ Table colaboradores {
   nombre varchar [not null]
   vinculo vinculo_colaborador [not null]
   permiso permiso_colaborador [not null, default: 'editor', note: 'Permiso general sobre el paciente. Se puede ajustar por carpeta en carpeta_permisos']
+  alcance alcance_colaborador [not null, default: 'todo', note: 'Qué ve. En Invitar: "Ver y cambiar todo" = editor + todo; "Solo tareas y compras" = editor + solo_tareas']
   estado estado_invitacion [not null, default: 'pendiente']
   invitado_por uuid [note: 'Null solo para el creador del paciente. Todos los demás entran por invitación']
   email_invitacion varchar
@@ -306,7 +391,7 @@ Table colaborador_tipos_tarea_default {
 Table carpeta_permisos {
   colaborador_id uuid [not null]
   carpeta_id uuid [not null]
-  permiso permiso_carpeta [not null, note: 'Pisa el permiso general del colaborador para esta carpeta. Ej: la cuidadora sin acceso a "Salud mental"']
+  permiso permiso_carpeta [not null, note: 'Pisa el permiso general del colaborador para esta carpeta. Ej: la cuidadora sin acceso a "Salud mental". En una carpeta privada, solo entran los admins y quienes figuren acá con lector o editor']
 
   indexes {
     (colaborador_id, carpeta_id) [pk]
@@ -337,7 +422,25 @@ Table medicos {
   created_by uuid
   created_at timestamp [not null, default: `now()`]
 
-  Note: 'Compartido entre todas las cuentas. Lo cargado por un usuario no muestra quién lo cargó ni a qué paciente atiende'
+  Note: 'Compartido entre todas las cuentas. Lo cargado por un usuario no muestra quién lo cargó ni a qué paciente atiende. Mientras está sin_verificar, solo lo ven las familias que lo tienen en paciente_medicos'
+}
+
+Table paciente_medicos {
+  id uuid [pk]
+  paciente_id uuid [not null]
+  medico_id uuid [not null]
+  especialidad_id uuid [note: 'Para qué lo ve este paciente, si el médico tiene varias']
+  institucion_id uuid [note: 'Dónde lo ve este paciente']
+  es_cabecera boolean [not null, default: false, note: 'Regla: uno solo por paciente. Sale en la ficha de emergencia']
+  nota text [note: 'Privada de la familia. Ej: "Prefiere recibir los estudios por email antes de la consulta"']
+  created_by uuid [not null]
+  created_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (paciente_id, medico_id) [unique]
+  }
+
+  Note: 'La lista "Médicos" de cada paciente. Se suma sola cuando se carga un evento con un médico nuevo, o a mano con "+ Agregar un médico"'
 }
 
 Table medico_especialidades {
@@ -407,6 +510,8 @@ Table carpetas {
   nombre varchar [not null, note: 'Ej: "Cardiología", "Dolor de rodilla", "Controles anuales"']
   tipo tipo_carpeta [not null]
   estado estado_carpeta [not null, default: 'activa']
+  privada boolean [not null, default: false, note: 'true = solo la ven los admins y quienes estén en carpeta_permisos. Así un colaborador nuevo no la ve por defecto']
+  mostrar_en_historia boolean [not null, default: true, note: 'Si sus eventos aparecen también en la historia general ("Mostrarla junto con el resto de mi historia")']
   medico_cabecera_id uuid
   created_by uuid [not null]
   created_at timestamp [not null, default: `now()`]
@@ -457,28 +562,52 @@ Table eventos {
   fecha_hora timestamp [not null]
   modalidad modalidad_evento [not null, default: 'presencial']
   medico_id uuid
+  especialidad_id uuid [note: 'Lo que la agenda muestra como título ("Cardiología")']
   institucion_id uuid
   acompanante_colaborador_id uuid
-  motivo text
+  motivo text [note: 'Ej: "Por el dolor de rodilla"']
+  indicaciones text [note: 'Qué hacer antes. Ej: "Ir en ayunas"']
   que_dijeron text [note: 'Resumen generado a partir de los transcripts del evento, confirmado o editado por la familia']
+  estudio_id uuid [note: 'Si tipo = estudio: qué estudio se hace en este turno']
+  tratamiento_id uuid [note: 'Si tipo = sesion: de qué tratamiento']
+  sesion_numero int [note: 'Ej: 4 (de tratamientos.sesiones_total = 6)']
   origen_tarea_id uuid [note: 'Si nació al completar una tarea (ej: "sacar turno" crea esta consulta)']
+  carga_id uuid [note: 'La carga (chat o formulario) que lo creó']
   created_by uuid [not null]
   created_at timestamp [not null, default: `now()`]
 
-  Note: 'Un evento puede tener grabaciones, estudios pedidos, documentos y tareas: cada cosa se guarda en su tabla'
+  Note: 'Un evento puede tener grabaciones, estudios pedidos, documentos y tareas: cada cosa se guarda en su tabla. La agenda lee solo esta tabla: los turnos de estudios también son eventos. "Ya fue: falta contar cómo le fue" = fecha pasada y que_dijeron vacío'
+}
+
+Table cargas {
+  id uuid [pk]
+  paciente_id uuid [not null]
+  colaborador_id uuid [not null, note: 'Quién cargó']
+  tipo tipo_carga [not null]
+  canal canal_carga [not null]
+  evento_id uuid [note: 'Obligatorio si tipo = grabacion_consulta o relato_turno: "cómo le fue" siempre va asociado a un turno. Se puede asociar después']
+  texto text [note: 'Lo que se escribió en el chat, si no fue audio']
+  preguntas jsonb [note: 'Preguntas que hizo el chat y lo que se respondió (máximo 4)']
+  estado estado_carga [not null, default: 'en_curso']
+  confirmada_at timestamp
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Cada vez que alguien carga algo: un audio, un mensaje, una foto o el formulario manual. Todo lo que se crea a partir de ella apunta acá (carga_id u origen_carga_id), así se ve "Esto voy a guardar" y de dónde salió cada dato'
 }
 
 Table grabaciones {
   id uuid [pk]
-  evento_id uuid [not null]
+  carga_id uuid [not null]
+  evento_id uuid [note: 'Copia de cargas.evento_id para leer más rápido. Null en una novedad sin turno']
   archivo_id uuid [not null, unique, note: 'El audio original']
   grabado_por_colaborador_id uuid [not null]
   duracion_segundos int
+  permiso_medico boolean [note: 'Solo en grabacion_consulta: el que graba confirmó que el médico estuvo de acuerdo']
   transcript text [note: 'Texto literal del audio. Fuente de verdad: no se edita']
   estado estado_transcripcion [not null, default: 'pendiente']
   created_at timestamp [not null, default: `now()`]
 
-  Note: 'Un evento puede tener varias grabaciones (al salir y cuando se acuerdan de algo más)'
+  Note: 'Una carga puede tener varios audios, y un evento varias cargas (al salir y cuando se acuerdan de algo más). El tipo (consulta o relato) está en cargas.tipo'
 }
 
 Table estudios {
@@ -488,13 +617,12 @@ Table estudios {
   estado estado_estudio [not null, default: 'pedido']
   evento_pedido_id uuid [note: 'Consulta en la que se pidió. Null si es un control por cuenta propia']
   medico_solicitante_id uuid
-  institucion_id uuid [note: 'Dónde se hace']
-  fecha_hora_turno timestamp
   fecha_realizado date
+  carga_id uuid
   created_by uuid [not null]
   created_at timestamp [not null, default: `now()`]
 
-  Note: 'El estudio como práctica, con su ciclo: pedido → agendado → realizado → con resultado. La orden y el resultado son documentos que apuntan acá'
+  Note: 'El estudio como práctica, con su ciclo: pedido → agendado → realizado → con resultado. El turno (fecha, lugar, "ir en ayunas") es un evento de tipo estudio que apunta acá con eventos.estudio_id. La orden y el resultado son documentos que apuntan acá'
 }
 
 Table documentos {
@@ -510,12 +638,14 @@ Table documentos {
   estado_validacion estado_validacion [not null, default: 'sin_revisar', note: 'Si no coincide nombre o plan: aviso y pedido de revisión, no se bloquea']
   nota_validacion text
   origen_tarea_id uuid [note: 'Si nació al completar una tarea (ej: autorización tras "trámite con la prepaga")']
+  carga_id uuid [note: 'Ej: la foto de la receta que se mandó por el chat']
   created_by uuid [not null]
   created_at timestamp [not null, default: `now()`]
 }
 
 Table archivos {
   id uuid [pk]
+  paciente_id uuid [not null, note: 'Para filtrar por permisos (Row Level Security) sin pasar por el documento o la grabación']
   documento_id uuid [note: 'Null si es el audio de una grabación']
   storage_key varchar [not null, unique, note: 'Ruta en storage privado y cifrado']
   mime_type varchar [not null]
@@ -526,31 +656,54 @@ Table archivos {
   Note: 'Archivo original: PDF, foto (un documento puede tener varias páginas) o audio'
 }
 
-Table evento_documentos_para_llevar {
+Table evento_para_llevar {
+  id uuid [pk]
   evento_id uuid [not null]
-  documento_id uuid [not null]
+  documento_id uuid [note: 'Un papel que ya existe (ej: la orden)']
+  estudio_id uuid [note: 'Un estudio cuyo resultado todavía puede no estar. "Listo" = tiene documento de resultado; "falta" = no lo tiene']
+  descripcion varchar [note: 'Algo que no es ni documento ni estudio. Ej: "la lista de remedios"']
 
-  indexes {
-    (evento_id, documento_id) [pk]
-  }
-
-  Note: 'Estudios u órdenes que hay que llevar a un turno futuro'
+  Note: 'Lo que hay que llevar a un turno futuro. Regla (CHECK): documento_id, estudio_id o descripcion con valor'
 }
 
 Table tratamientos {
   id uuid [pk]
   paciente_id uuid [not null]
+  tipo tipo_tratamiento [not null, default: 'medicacion']
   evento_id uuid [note: 'Consulta en la que se indicó']
   receta_documento_id uuid
-  medicamento varchar [not null]
-  dosis varchar [not null]
-  frecuencia varchar [not null, note: 'Como lo dijo el médico. Ej: "cada 12 horas". La regla exacta vive en la tarea recurrente']
+  medicamento varchar [not null, note: 'El remedio o el nombre del tratamiento. Ej: "Enalapril 10 mg", "Quimioterapia"']
+  dosis varchar [note: 'Obligatoria si tipo = medicacion']
+  frecuencia varchar [note: 'Como lo dijo el médico. Ej: "cada 12 horas". La regla exacta vive en la tarea recurrente']
+  sesiones_total int [note: 'Si tipo = sesiones. Ej: 6']
   motivo text
   fecha_inicio date [not null]
   fecha_fin date [note: 'Null = crónico']
-  activo boolean [not null, default: true]
+  activo boolean [not null, default: true, note: 'Los activos salen en "Remedios que toma" de la ficha de emergencia']
   reemplaza_tratamiento_id uuid [note: 'Si es un cambio de dosis o de remedio, apunta al anterior']
+  carga_id uuid
+  created_by uuid [not null]
   created_at timestamp [not null, default: `now()`]
+}
+
+Table gastos {
+  id uuid [pk]
+  paciente_id uuid [not null]
+  fecha date [not null]
+  monto numeric(12,2) [not null]
+  moneda varchar [not null, default: 'ARS']
+  categoria categoria_gasto [not null, default: 'otro']
+  concepto varchar [not null, note: 'Ej: "Enalapril"']
+  lugar varchar [note: 'Ej: "Farmacia"']
+  pagado_por_colaborador_id uuid [note: 'Quién puso la plata']
+  comprobante_documento_id uuid [note: 'Foto del ticket (documento tipo comprobante)']
+  tarea_id uuid [note: 'Si es la compra de una tarea comprar_retirar']
+  evento_id uuid [note: 'Si es el pago de una consulta o estudio']
+  carga_id uuid
+  created_by uuid [not null]
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'En el MVP solo se registra. Repartir gastos entre hermanos queda para después'
 }
 
 // ==========================================================
@@ -565,16 +718,17 @@ Table tareas {
   titulo varchar [not null]
   descripcion text
   estado estado_tarea [not null, default: 'libre']
-  responsable_colaborador_id uuid [note: 'Null = libre. Se completa por default (colaborador_tipos_tarea_default) o con "lo tomo yo"']
+  responsable_colaborador_id uuid [note: 'Null = libre. Se completa por default (colaborador_tipos_tarea_default) o con "lo tomo yo". Uno solo por tarea: si a la mañana da el remedio la cuidadora y a la noche un hijo, son dos tareas']
   vence_at timestamp [note: 'Solo para tareas únicas']
-  regla_recurrencia varchar [note: 'Solo para recurrentes. Formato RRULE (ej: "FREQ=DAILY;BYHOUR=8,20")']
+  regla_recurrencia varchar [note: 'Solo para recurrentes. Formato RRULE (ej: "FREQ=DAILY;BYHOUR=8,20"). Las compras se repiten por fecha fija: "Quedan 4 días" es lo que falta para la próxima ocurrencia']
   recurrencia_desde date
   recurrencia_hasta date [note: 'Null = sin fin (ej: remedio crónico)']
   origen_evento_id uuid [note: 'Regla (CHECK): al menos un origen_* con valor. Toda tarea nace de algo']
   origen_documento_id uuid
   origen_tratamiento_id uuid
-  origen_grabacion_id uuid [note: 'Si la propuso la IA desde una grabación']
+  origen_carga_id uuid [note: 'Si salió de una carga: la IA la propuso desde un audio o mensaje, o alguien la dio de alta a mano (canal formulario). Así la carga manual también cumple la regla']
   estudio_id uuid [note: 'Para "hacer estudio"']
+  especialidad_id uuid [note: 'Para "sacar turno" cuando todavía no hay médico. Ej: "Falta pedir: Traumatología"']
   medico_id uuid [note: 'Precompleta "sacar turno"']
   institucion_id uuid
   confirmada_por uuid [note: 'Quién confirmó una tarea propuesta por la IA']
@@ -612,6 +766,7 @@ Table notas_parte {
 Table notificaciones {
   id uuid [pk]
   usuario_id uuid [not null]
+  paciente_id uuid [note: 'De qué paciente es. Para filtrar y para las novedades del inicio']
   tipo tipo_notificacion [not null]
   tarea_id uuid
   tarea_registro_id uuid
@@ -620,6 +775,8 @@ Table notificaciones {
   colaborador_id uuid [note: 'Para invitaciones']
   leida boolean [not null, default: false]
   created_at timestamp [not null, default: `now()`]
+
+  Note: 'Avisos a cada usuario. Las novedades del inicio y el resumen de la semana se arman con estas filas y con los datos del período: no hay tabla de actividad aparte (auditoria es solo de seguridad)'
 }
 
 // ==========================================================
@@ -639,6 +796,11 @@ Ref: paciente_coberturas.plan_id > planes.id
 // Personas
 Ref: pacientes.usuario_id - usuarios.id
 Ref: pacientes.created_by > usuarios.id
+Ref: condiciones.paciente_id > pacientes.id
+Ref: condiciones.carpeta_id > carpetas.id
+Ref: condiciones.created_by > usuarios.id
+Ref: contactos_emergencia.paciente_id > pacientes.id
+Ref: contactos_emergencia.colaborador_id > colaboradores.id
 Ref: colaboradores.paciente_id > pacientes.id
 Ref: colaboradores.usuario_id > usuarios.id
 Ref: colaboradores.invitado_por > usuarios.id
@@ -660,6 +822,11 @@ Ref: atenciones.institucion_id > instituciones.id
 Ref: atenciones.especialidad_id > especialidades.id
 Ref: atencion_planes.atencion_id > atenciones.id
 Ref: atencion_planes.plan_id > planes.id
+Ref: paciente_medicos.paciente_id > pacientes.id
+Ref: paciente_medicos.medico_id > medicos.id
+Ref: paciente_medicos.especialidad_id > especialidades.id
+Ref: paciente_medicos.institucion_id > instituciones.id
+Ref: paciente_medicos.created_by > usuarios.id
 
 // Carpetas
 Ref: carpetas.paciente_id > pacientes.id
@@ -676,13 +843,23 @@ Ref: carpeta_tratamientos.tratamiento_id > tratamientos.id
 Ref: carpeta_tareas.carpeta_id > carpetas.id
 Ref: carpeta_tareas.tarea_id > tareas.id
 
+// Cargas
+Ref: cargas.paciente_id > pacientes.id
+Ref: cargas.colaborador_id > colaboradores.id
+Ref: cargas.evento_id > eventos.id
+
 // Eventos y grabaciones
 Ref: eventos.paciente_id > pacientes.id
 Ref: eventos.medico_id > medicos.id
+Ref: eventos.especialidad_id > especialidades.id
 Ref: eventos.institucion_id > instituciones.id
 Ref: eventos.acompanante_colaborador_id > colaboradores.id
+Ref: eventos.estudio_id > estudios.id
+Ref: eventos.tratamiento_id > tratamientos.id
 Ref: eventos.origen_tarea_id - tareas.id
+Ref: eventos.carga_id > cargas.id
 Ref: eventos.created_by > usuarios.id
+Ref: grabaciones.carga_id > cargas.id
 Ref: grabaciones.evento_id > eventos.id
 Ref: grabaciones.archivo_id - archivos.id
 Ref: grabaciones.grabado_por_colaborador_id > colaboradores.id
@@ -691,7 +868,7 @@ Ref: grabaciones.grabado_por_colaborador_id > colaboradores.id
 Ref: estudios.paciente_id > pacientes.id
 Ref: estudios.evento_pedido_id > eventos.id
 Ref: estudios.medico_solicitante_id > medicos.id
-Ref: estudios.institucion_id > instituciones.id
+Ref: estudios.carga_id > cargas.id
 Ref: estudios.created_by > usuarios.id
 
 // Documentos y archivos
@@ -700,17 +877,31 @@ Ref: documentos.evento_id > eventos.id
 Ref: documentos.estudio_id > estudios.id
 Ref: documentos.medico_id > medicos.id
 Ref: documentos.origen_tarea_id > tareas.id
+Ref: documentos.carga_id > cargas.id
 Ref: documentos.created_by > usuarios.id
+Ref: archivos.paciente_id > pacientes.id
 Ref: archivos.documento_id > documentos.id
 Ref: archivos.subido_por > usuarios.id
-Ref: evento_documentos_para_llevar.evento_id > eventos.id
-Ref: evento_documentos_para_llevar.documento_id > documentos.id
+Ref: evento_para_llevar.evento_id > eventos.id
+Ref: evento_para_llevar.documento_id > documentos.id
+Ref: evento_para_llevar.estudio_id > estudios.id
 
 // Tratamientos
 Ref: tratamientos.paciente_id > pacientes.id
 Ref: tratamientos.evento_id > eventos.id
 Ref: tratamientos.receta_documento_id > documentos.id
 Ref: tratamientos.reemplaza_tratamiento_id - tratamientos.id
+Ref: tratamientos.carga_id > cargas.id
+Ref: tratamientos.created_by > usuarios.id
+
+// Gastos
+Ref: gastos.paciente_id > pacientes.id
+Ref: gastos.pagado_por_colaborador_id > colaboradores.id
+Ref: gastos.comprobante_documento_id > documentos.id
+Ref: gastos.tarea_id > tareas.id
+Ref: gastos.evento_id > eventos.id
+Ref: gastos.carga_id > cargas.id
+Ref: gastos.created_by > usuarios.id
 
 // Tareas
 Ref: tareas.paciente_id > pacientes.id
@@ -718,8 +909,9 @@ Ref: tareas.responsable_colaborador_id > colaboradores.id
 Ref: tareas.origen_evento_id > eventos.id
 Ref: tareas.origen_documento_id > documentos.id
 Ref: tareas.origen_tratamiento_id > tratamientos.id
-Ref: tareas.origen_grabacion_id > grabaciones.id
+Ref: tareas.origen_carga_id > cargas.id
 Ref: tareas.estudio_id > estudios.id
+Ref: tareas.especialidad_id > especialidades.id
 Ref: tareas.medico_id > medicos.id
 Ref: tareas.institucion_id > instituciones.id
 Ref: tareas.confirmada_por > usuarios.id
@@ -731,6 +923,7 @@ Ref: notas_parte.autor_colaborador_id > colaboradores.id
 
 // Notificaciones
 Ref: notificaciones.usuario_id > usuarios.id
+Ref: notificaciones.paciente_id > pacientes.id
 Ref: notificaciones.tarea_id > tareas.id
 Ref: notificaciones.tarea_registro_id > tarea_registros.id
 Ref: notificaciones.evento_id > eventos.id

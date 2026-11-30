@@ -8,6 +8,8 @@ Etapa de prototipo de diseño. Ver [`prototipo/`](prototipo/).
 
 **Versión web del prototipo:** https://micaelafecchino.github.io/nosune/ (requiere GitHub Pages activado).
 
+**Modelo de datos:** ver [`db/`](db/) (DBML para abrir en dbdiagram.io).
+
 ## Módulos (según el PRD)
 
 1. **Historia clínica y turnos:** turnos próximos y realizados, filtros, fichas de médicos, carga rápida (audio, captura, texto) y compartir.

@@ -110,6 +110,7 @@ input::placeholder{color:#5E5A78}
         <span style="width: 6px; height: 24px; border-radius: 3px; background: #6D4FE0"></span><span style="width: 6px; height: 48px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 64px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 36px; border-radius: 3px; background: #6D4FE0"></span><span style="width: 6px; height: 56px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 28px; border-radius: 3px; background: #6D4FE0"></span><span style="width: 6px; height: 44px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 60px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 30px; border-radius: 3px; background: #6D4FE0"></span><span style="width: 6px; height: 50px; border-radius: 3px; background: #4433C9"></span><span style="width: 6px; height: 22px; border-radius: 3px; background: #6D4FE0"></span>
       </div>
       <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4D4A63; background: #FFFFFF; border-radius: 18px; padding: 14px 16px; text-align: left">Dejá el celular sobre el escritorio. Antes de empezar, pedile permiso al médico para grabar.</p>
+      <span style="display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; text-align: left"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>La médica dijo que sí</span>
       <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; margin-top: auto">
         <button style="min-height: 64px; border-radius: 18px; border: 2px solid #E2DEEE; background: #FFFFFF; color: #1A1730; font-size: 19px; font-weight: 700; cursor: pointer">Pausar</button>
         <button onClick="{{stopLive}}" style="min-height: 64px; border-radius: 18px; border: none; background: #1A1730; color: #FFFFFF; font-size: 19px; font-weight: 700; cursor: pointer">Terminar</button>
@@ -215,7 +216,7 @@ class Component extends DCLogic {
       consulta: { label: 'Cómo le fue en el médico', mark: 'C', photo: 'Foto de lo que le dieron', said: '“La médica le dio una crema y pidió una biopsia.”', kicker: 'Consulta', title: 'Dermatología · Dra. Sofía Paz', line1: 'Viernes 30 de octubre', line2: 'Le dio una crema y pidió una biopsia', question: '¿Quién fue con ella?', done: 'Guardamos cómo le fue en Dermatología.' },
       estudio: { label: 'Un estudio o resultado', mark: 'E', photo: 'Foto del resultado', said: '“Llegaron los resultados del análisis de sangre del 3 de octubre.”', kicker: 'Resultado', title: 'Análisis de sangre', line1: '3 de octubre', line2: 'Laboratorio [NOMBRE]', question: '¿A quién le avisamos?', done: 'Guardamos el resultado en su historia.' },
       compra: { label: 'Un remedio o compra', mark: 'R', photo: 'Foto de la caja o la receta', said: '“Hay que comprarle protectores descartables todos los meses.”', kicker: 'Compra que se repite', title: 'Protectores descartables', line1: 'Cada 30 días', line2: 'No necesita receta', question: '¿Quién se encarga?', done: 'Te vamos a avisar unos días antes de que se terminen.' },
-      gasto: { label: 'Un gasto', mark: '$', photo: 'Foto del ticket', said: '“Gasté dieciocho mil quinientos en la farmacia por el Enalapril.”', kicker: 'Gasto', title: '$ 18.500 · Farmacia', line1: 'Enalapril 10 mg', line2: 'Hoy, 1 de noviembre', question: '¿Quién lo pagó?', done: 'Guardamos el gasto de $ 18.500.' },
+      gasto: { label: 'Un gasto', mark: '$', photo: 'Foto del ticket', said: '“Gasté dieciocho mil quinientos en la farmacia por el Enalapril.”', kicker: 'Gasto', title: '$ 18.500 · Farmacia', line1: 'Enalapril 10 mg · remedios', line2: 'Hoy, 1 de noviembre · foto del ticket', question: '¿Quién lo pagó?', done: 'Guardamos el gasto de $ 18.500.' },
       tarea: { label: 'Una tarea que se repite', mark: 'D', photo: 'Foto de la indicación', said: '“Tiene que hacer los ejercicios de rodilla a las 5 de la tarde.”', kicker: 'Tarea que se repite', title: 'Ejercicios de rodilla', line2: '15 minutos', question: '¿A quién le toca?' }
     };
     const F = {
@@ -248,7 +249,7 @@ class Component extends DCLogic {
       { kicker: 'Consulta', title: 'Cómo le fue en Dermatología', who: 'En el turno del 30 de octubre', warn: false },
       { kicker: 'Tarea diaria · durante un mes', title: 'Ponerle la crema', who: a.hora === 'mn' ? 'A las 9 y a las 21 · le toca a Laura' : (pend(a.hora) ? 'Falta el horario: te lo vuelvo a preguntar' : 'Horario a confirmar · le toca a Laura'), warn: pend(a.hora) },
       { kicker: 'Compra', title: 'Comprar la crema', who: a.crema === 'nose' || pend(a.crema) ? 'Falta el nombre: te lo vuelvo a preguntar' : 'Se encarga Juan, que compra los remedios', warn: a.crema === 'nose' || pend(a.crema) },
-      { kicker: 'Turno a pedir', title: 'Biopsia', who: who[a.biopsia] || 'Nadie se encarga todavía', warn: !who[a.biopsia] },
+      { kicker: 'Estudio · hay que sacar turno', title: 'Biopsia', who: who[a.biopsia] || 'Nadie se encarga todavía', warn: !who[a.biopsia] },
       a.control === 'si'
         ? { kicker: 'Turno', title: 'Control de Dermatología en febrero', who: 'Falta cargar el día exacto', warn: true }
         : { kicker: 'Turno a pedir', title: 'Control de Dermatología para febrero', who: 'Se encarga Juan', warn: false }
@@ -262,7 +263,7 @@ class Component extends DCLogic {
     const bot = (text) => msgs.push({ isBot: true, text });
     bot(s.fromTurno
       ? 'Hola. Contame cómo le fue a Rosa en Dermatología, el viernes 30. Mandame un audio contando todo, como se lo contarías a tus hermanos.'
-      : 'Hola. ¿Qué pasó con Rosa? Podés grabar la consulta mientras están con el médico, o mandarme un audio contando cómo le fue, como se lo contarías a tus hermanos.');
+      : 'Hola. ¿Qué pasó con Rosa? Podés grabar la consulta mientras están con el médico, mandarme un audio contando cómo le fue, o contarme cualquier otra novedad.');
     if (s.src) {
       msgs.push(s.src === 'live'
         ? { isAudio: true, label: 'Consulta grabada', dur: '11:42', text: 'Grabaste la consulta con la Dra. Sofía Paz.' }

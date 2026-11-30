@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nosune · Antes de empezar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+main>*{flex-shrink:0}
+a{color:#4433C9;text-decoration:none}a:hover{color:#2E2391}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F5F3FA; color: #1A1730; font-family: 'Lexend', system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 48px 12px 4px">
+    <a href="Codigo.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 10px; color: #1A1730; font-size: 18px; font-weight: 700">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver</a>
+  </header>
+  <main style="flex: 1; overflow-y: auto; padding: 4px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 700">Antes de empezar</h1>
+    <p style="margin: 0; font-size: 18px; line-height: 1.45; color: #4D4A63">Vas a guardar datos de salud. Por ley necesitamos que lo aceptes vos.</p>
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="3">
+      <button onClick="{{it.toggle}}" role="checkbox" aria-checked="{{it.checked}}" style="{{it.row}}">
+        <span style="{{it.box}}"><sc-if value="{{it.on}}" hint-placeholder-val="{{true}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></sc-if></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: left">
+          <span style="font-size: 19px; font-weight: 700">{{it.title}}</span>
+          <span style="font-size: 17px; line-height: 1.4; color: #4D4A63">{{it.text}}</span>
+          <span style="font-size: 15px; font-weight: 700; color: #4D4A63">{{it.tag}}</span>
+        </span>
+      </button>
+    </sc-for>
+    <p style="margin: 0; font-size: 17px; line-height: 1.45; color: #4D4A63">Para grabar audios te vamos a pedir permiso la primera vez que grabes. Podés borrar todos tus datos cuando quieras.</p>
+    <sc-if value="{{ready}}" hint-placeholder-val="{{true}}">
+      <a href="AQuien.dc.html" style="min-height: 60px; border-radius: 16px; background: {{accent}}; color: #FFFFFF; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center">Seguir</a>
+    </sc-if>
+    <sc-if value="{{notReady}}" hint-placeholder-val="{{false}}">
+      <span aria-disabled="true" style="min-height: 60px; border-radius: 16px; background: #E2DEEE; color: #4D4A63; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center">Aceptá los dos primeros para seguir</span>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4433C9","options":["#4433C9","#4433C9","#C2410C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: { terminos: true, salud: true, ia: true } };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#4433C9';
+    const s = this.state;
+    const defs = [
+      { id: 'terminos', title: 'Acepto los términos de uso', text: 'Cómo funciona Nosune y qué podés esperar de nosotros.', tag: 'Hace falta', req: true },
+      { id: 'salud', title: 'Guardar datos de salud', text: 'Se guardan cifrados. Solo los ven las personas que vos elijas.', tag: 'Hace falta', req: true },
+      { id: 'ia', title: 'Usar inteligencia artificial', text: 'Para entender tus audios y armar las tareas. Si no querés, podés cargar todo a mano.', tag: 'Si querés', req: false }
+    ];
+    const items = defs.map((d) => {
+      const on = !!s.on[d.id];
+      return {
+        ...d, on, checked: on ? 'true' : 'false',
+        toggle: () => this.setState({ on: { ...this.state.on, [d.id]: !this.state.on[d.id] } }),
+        row: 'display: flex; align-items: flex-start; gap: 14px; padding: 16px; border-radius: 18px; cursor: pointer; color: #1A1730; background: #FFFFFF; ' + (on ? 'border: 3px solid ' + accent + ';' : 'border: 2px solid #E2DEEE;'),
+        box: 'width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; color: #FFFFFF; ' + (on ? 'background: ' + accent + '; border: 2px solid ' + accent + ';' : 'background: #FFFFFF; border: 2px solid #6E6A88;')
+      };
+    });
+    const ready = defs.filter((d) => d.req).every((d) => s.on[d.id]);
+    return { accent, items, ready, notReady: !ready };
+  }
+}
+</script>
+</body>
+</html>

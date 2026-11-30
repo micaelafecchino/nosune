@@ -41,7 +41,7 @@ button{font-family:inherit}
 
     <section aria-labelledby="ayudan" style="background: #FFFFFF; border: 1px solid #ECE9F5; box-shadow: 0 2px 10px rgba(26,23,48,0.07); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 12px; margin-top: 6px">
       <h2 id="ayudan" style="margin: 0; font-size: 21px; font-weight: 700">Quién ayuda con {{sel.name}}</h2>
-      <sc-for list="{{sel.collabs}}" as="c" hint-placeholder-count="2">
+      <sc-for list="{{sel.collabs}}" as="c" hint-placeholder-count="3">
         <div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; border-bottom: 1.5px solid #EEECF5">
           <span style="font-size: 19px; font-weight: 700">{{c.name}}</span>
           <span style="font-size: 17px; color: #4D4A63">{{c.role}}</span>
@@ -79,13 +79,13 @@ class Component extends DCLogic {
     const accent = this.props.accent ?? '#4433C9';
     const defs = [
       { id: 'yo', name: 'Yo', initial: 'Y', desc: 'Mi propia historia', canInvite: true, hasFolder: true,
-        collabs: [{ name: 'Juan', role: 'Solo ve la carpeta de cáncer' }] },
+        collabs: [{ name: 'Juan, hermano', role: 'Ve y cambia todo. También ve la carpeta privada de cáncer' }] },
       { id: 'rosa', name: 'Rosa, mamá', initial: 'R', desc: 'La cuido yo', canInvite: true, hasFolder: false,
-        collabs: [{ name: 'Juan, hermano', role: 'Puede ver y cambiar todo' }, { name: 'Laura, cuidadora', role: 'Solo carga tareas y compras' }] },
+        collabs: [{ name: 'Vos, hija', role: 'Administrás: podés invitar y cambiar permisos' }, { name: 'Juan, hermano', role: 'Ve y cambia todo. Se encarga de las compras' }, { name: 'Laura, cuidadora', role: 'Solo tareas y compras: no ve la historia clínica. Se encarga de los remedios' }] },
       { id: 'lola', name: 'Lola, hija', initial: 'L', desc: 'La cuido yo', canInvite: true, hasFolder: false,
         collabs: [{ name: 'Nico, papá', role: 'Puede ver y cambiar todo' }] },
       { id: 'hector', name: 'Héctor, papá', initial: 'H', desc: 'Me sumó a su perfil', canInvite: false, hasFolder: false,
-        collabs: [{ name: 'Yo', role: 'Puedo ver y cambiar turnos y remedios' }] }
+        collabs: [{ name: 'Vos, hija', role: 'Ves y cambiás todo' }] }
     ];
     const profiles = defs.map((p) => {
       const on = this.state.who === p.id;

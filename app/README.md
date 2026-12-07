@@ -17,12 +17,12 @@ Versión funcional de Nosune para probar en el celular con datos reales de prueb
 - **Cargar (chat):** se escribe o se dicta con el micrófono del teclado. Claude separa lo que hay (cómo le fue, turnos, turnos a pedir, estudios, remedios y cambios de dosis, tareas, compras, médicos, alergias, gastos y cómo está), pregunta lo que falta y guarda todo junto. "Cargar a mano" queda como respaldo.
 - **Tareas:** remedios, controles, ejercicios y otras tareas del día, con varias horas por día. Al marcar queda quién y a qué hora; se puede anotar el valor de un control ("130/80") o que algo no se hizo y por qué. Abajo, "Cómo estuvo hoy".
 - **Compras:** compras que se repiten cada N días, con "Ya lo compramos", quién lo compró y, si se quiere, cuánto salió. Pestaña **Gastos** con el total del mes y cuánto puso cada uno.
-- **Perfil propio:** la primera vez que entrás con tu nombre se crea tu propio perfil (vínculo `titular`), así podés cuidarte a vos y además a otras personas. Arriba se marca con "(vos)" y aparece primero en la lista. Cambiar de persona en Ajustes (para simular a otro familiar) no crea perfiles nuevos; si hace falta, se crea a mano desde "Mi propio perfil".
+- **Usuarios y onboarding:** cada persona que usa la app es un usuario (tabla `usuarios`). La primera vez hace el onboarding completo: nombre, permisos (`consentimientos`), su perfil propio (paciente con vínculo `titular`), a quién más cuida, datos de emergencia, quién más ayuda y avisos (`acepta_avisos`). Cada usuario ve solo los pacientes en los que es colaborador. Desde Ajustes, "Cambiar de usuario" permite usar la app como otra persona en el mismo celular.
 - **Ajustes** (botón con tu nombre, arriba): copia en Google Sheets, quién sos en este celular, quién ayuda con el paciente (vínculo, qué ve y qué puede hacer) y datos de ejemplo.
 
 ## Cómo usa el modelo
 
-- Cada tabla del `.dbml` que la app usa es una colección con el mismo nombre: `pacientes`, `colaboradores`, `condiciones`, `contactos_emergencia`, `entidades_cobertura`, `planes`, `paciente_coberturas`, `especialidades`, `medicos`, `instituciones`, `paciente_medicos`, `eventos`, `estudios`, `tratamientos`, `tareas`, `tarea_registros`, `notas_parte`, `cargas` y `gastos`.
+- Cada tabla del `.dbml` que la app usa es una colección con el mismo nombre: `usuarios`, `consentimientos`, `pacientes`, `colaboradores`, `condiciones`, `contactos_emergencia`, `entidades_cobertura`, `planes`, `paciente_coberturas`, `especialidades`, `medicos`, `instituciones`, `paciente_medicos`, `eventos`, `estudios`, `tratamientos`, `tareas`, `tarea_registros`, `notas_parte`, `cargas` y `gastos`.
 - **Regla de origen:** toda tarea guarda de dónde salió (`origen_evento_id`, `origen_tratamiento_id` o `origen_carga_id`). Lo que se carga a mano también crea una `carga` con canal `formulario`.
 - **Recurrencia:** `tareas.regla_recurrencia` usa formato RRULE (por ejemplo `FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0`). Cada ocurrencia marcada es una fila de `tarea_registros`.
 - **Compras:** tareas `comprar_retirar` con `FREQ=DAILY;INTERVAL=30`. La próxima fecha es la última compra registrada más el intervalo.
@@ -30,9 +30,10 @@ Versión funcional de Nosune para probar en el celular con datos reales de prueb
 
 ### Diferencias con el modelo, a propósito de la prueba
 
-- No hay tabla `usuarios`: `created_by` guarda el id de la cuenta de Claude, y los campos `*_por` (`registrado_por`, `completada_por`, `confirmada_por`) guardan el id del **colaborador**, porque en la prueba una misma cuenta hace de varias personas de la familia.
+- `created_by` guarda el usuario que cargó (`usuarios.id`). Los campos `*_por` (`registrado_por`, `completada_por`, `confirmada_por`) guardan el id del **colaborador**, porque una cuidadora puede estar anotada sin usar la app.
+- Sumar a alguien que ya usa la app lo agrega directo como colaborador (`estado` aceptada), sin invitación por mail.
 - Los permisos (`permiso`, `alcance`, `carpeta_permisos`) se guardan pero la app todavía no los aplica: todos ven todo.
-- No están en la app: carpetas, documentos y archivos (fotos), grabaciones de audio, atenciones, consentimientos, notificaciones y auditoría. Tampoco se cifran el DNI ni el número de afiliado.
+- No están en la app: carpetas, documentos y archivos (fotos), grabaciones de audio, atenciones, notificaciones y auditoría. Tampoco se cifran el DNI ni el número de afiliado.
 - Todos los documentos llevan además `ejemplo` (si es dato de ejemplo), `created_at`, `updated_at` y `updated_by`. La colección `config` (documento `sheets`) guarda qué planilla usar.
 
 En la planilla, cada pestaña tiene una fila por documento. Los textos van con apóstrofo adelante para que Sheets no los convierta en números o fechas, y las listas se guardan como JSON.

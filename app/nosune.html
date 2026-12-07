@@ -181,10 +181,12 @@ ICON.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-
 
 // ---------- modelo ----------
 // Las colecciones y los campos son los de db/nosune.dbml (mismos nombres).
-const COLS = ['pacientes', 'colaboradores', 'condiciones', 'contactos_emergencia', 'entidades_cobertura', 'planes', 'paciente_coberturas',
+const COLS = ['usuarios', 'consentimientos', 'pacientes', 'colaboradores', 'condiciones', 'contactos_emergencia', 'entidades_cobertura', 'planes', 'paciente_coberturas',
   'especialidades', 'medicos', 'instituciones', 'paciente_medicos', 'eventos', 'estudios', 'tratamientos',
   'tareas', 'tarea_registros', 'notas_parte', 'cargas', 'gastos'];
 const FIELDS = {
+  usuarios: ['email', 'nombre', 'apellido', 'telefono', 'proveedor_auth', 'acepta_avisos', 'deleted_at'],
+  consentimientos: ['usuario_id', 'tipo', 'version', 'aceptado_at', 'revocado_at'],
   pacientes: ['nombre', 'apellido', 'fecha_nacimiento', 'grupo_sanguineo', 'zona', 'telefono', 'email'],
   colaboradores: ['paciente_id', 'usuario_id', 'nombre', 'vinculo', 'permiso', 'alcance', 'estado', 'invitado_por'],
   condiciones: ['paciente_id', 'tipo', 'nombre', 'detalle', 'carpeta_id', 'activa'],
@@ -218,18 +220,24 @@ const S = {
   data: Object.fromEntries(COLS.map((c) => [c, []])),
   loaded: new Set(), db: null, user: null, uid: null, sample: null, ready: false, noDb: false, dbError: null,
   view: 'inicio', fecha: hoy(), mine: false, turnosTab: 'proximos', comprasTab: 'comprar',
-  quien: LS.get('quien', ''), paciente: LS.get('paciente', ''),
+  usuario: LS.get('usuario', ''), paciente: LS.get('paciente', ''),
   chat: null, sheet: null, toastT: null, confirm: null, onb: {}, pend: {}
 };
 
 // ---------- lectura ----------
-const paciente = () => S.data.pacientes.find((p) => p.id === S.paciente) || S.data.pacientes[0] || null;
-const delPac = (col) => { const p = paciente(); return p ? S.data[col].filter((x) => x.paciente_id === p.id) : []; };
+// Cada persona que usa la app es un usuario (tabla usuarios). Este celular recuerda cuál es.
+// Cada usuario ve solo los pacientes en los que figura como colaborador.
 const byId = (col, id) => (id ? S.data[col].find((x) => x.id === id) || null : null);
 const norm = (s) => String(s || '').trim().toLowerCase();
-const quien = () => S.quien || '';
+const usuarioActual = () => byId('usuarios', S.usuario);
+const quien = () => (usuarioActual() || {}).nombre || '';
+const misPacientes = () => { if (!S.usuario) return []; const ids = new Set(S.data.colaboradores.filter((c) => c.usuario_id === S.usuario).map((c) => c.paciente_id)); return S.data.pacientes.filter((p) => ids.has(p.id)); };
+const miTitular = () => (S.usuario ? S.data.colaboradores.find((c) => c.vinculo === 'titular' && c.usuario_id === S.usuario) || null : null);
+const miPerfil = () => { const t = miTitular(); return t ? byId('pacientes', t.paciente_id) : null; };
+const paciente = () => { const ms = misPacientes(); return ms.find((p) => p.id === S.paciente) || miPerfil() || ms[0] || null; };
+const delPac = (col) => { const p = paciente(); return p ? S.data[col].filter((x) => x.paciente_id === p.id) : []; };
 const colabs = () => delPac('colaboradores');
-const yo = () => { const q = quien(); return q ? colabs().find((c) => norm(c.nombre) === norm(q)) || null : null; };
+const yo = () => (S.usuario ? colabs().find((c) => c.usuario_id === S.usuario) || null : null);
 const nombreColab = (id) => { const c = byId('colaboradores', id); return c ? c.nombre : null; };
 const esMio = (cid) => !!cid && !!yo() && cid === yo().id;
 const respTexto = (cid) => !cid ? 'Nadie se encarga todavía' : esMio(cid) ? 'Te toca a vos' : 'Le toca a ' + (nombreColab(cid) || 'alguien');
@@ -237,9 +245,6 @@ const nomMedico = (m) => (m ? [m.nombre, m.apellido].filter(Boolean).join(' ') :
 const nomEsp = (id) => (byId('especialidades', id) || {}).nombre || null;
 const nomInst = (id) => (byId('instituciones', id) || {}).nombre || null;
 const nombrePac = (p) => [p.nombre, p.apellido].filter(Boolean).join(' ');
-// El perfil propio: el paciente donde quien usa la app figura como colaborador "titular".
-const titularDe = (n) => S.data.colaboradores.find((c) => c.vinculo === 'titular' && norm(c.nombre) === norm(n)) || null;
-const miPerfil = () => { const t = quien() ? titularDe(quien()) : null; return t ? byId('pacientes', t.paciente_id) : null; };
 const esMiPerfil = (p) => !!p && !!miPerfil() && miPerfil().id === p.id;
 const fechaDe = (fh) => String(fh || '').slice(0, 10);
 const horaDe = (fh) => { const m = String(fh || '').match(/T(\d{2}:\d{2})/); return m ? m[1] : ''; };
@@ -263,8 +268,8 @@ async function guard(fn, okMsg) {
     return null;
   }
 }
-// created_by guarda el id de la cuenta de Claude de quien carga (en el modelo, usuarios.id).
-const add = (col, o) => guard(() => S.db.collection(col).add(stamp({ ...o, created_at: new Date().toISOString(), created_by: S.uid || null })));
+// created_by guarda el usuario que carga (usuarios.id); antes de crear el usuario, la cuenta de Claude.
+const add = (col, o) => guard(() => S.db.collection(col).add(stamp({ ...o, created_at: new Date().toISOString(), created_by: S.usuario || S.uid || null })));
 const upd = (col, id, o) => guard(() => S.db.doc(col + '/' + id).update(stamp(o)));
 const put = (col, id, o) => guard(() => S.db.doc(col + '/' + id).set(stamp(o)));
 const del = (col, id) => guard(() => S.db.doc(col + '/' + id).delete());
@@ -293,24 +298,24 @@ async function asegurarMedico(nombreCompleto, o = {}) {
 }
 async function colabId(nombre) {
   let n = String(nombre || '').trim(); if (!n || /^nadie/i.test(n)) return null;
-  if (/^(yo|vos)$/i.test(n)) n = quien(); if (!n) return null;
+  if (/^(yo|vos)$/i.test(n) || norm(n) === norm(quien())) return yoId();
   const p = paciente(); const c = colabs().find((x) => norm(x.nombre) === norm(n)); if (c) return c.id;
-  return once('col|' + p.id + '|' + norm(n), () => add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: n, vinculo: 'otro', permiso: 'editor', alcance: 'todo', estado: 'pendiente', invitado_por: S.uid || null }).then((r) => (r ? r.id : null)));
+  return once('col|' + p.id + '|' + norm(n), () => add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: n, vinculo: 'otro', permiso: 'editor', alcance: 'todo', estado: 'pendiente', invitado_por: S.usuario || null }).then((r) => (r ? r.id : null)));
 }
-const yoId = async () => (yo() ? yo().id : colabId(quien()));
+async function yoId() {
+  if (yo()) return yo().id; const p = paciente(); if (!p || !S.usuario) return null;
+  return once('yo|' + p.id + '|' + S.usuario, () => add('colaboradores', { paciente_id: p.id, usuario_id: S.usuario, nombre: quien(), vinculo: 'otro', permiso: 'editor', alcance: 'todo', estado: 'aceptada', invitado_por: null }).then((r) => (r ? r.id : null)));
+}
 // Toda carga (chat o formulario) queda registrada; lo que se crea apunta a ella.
-// Al entrar con un nombre se crea su propio perfil (vínculo titular), así cualquiera puede cuidarse a sí mismo.
+// Al crear el usuario se crea también su propio paciente (vínculo titular), así cualquiera puede cuidarse a sí mismo.
 async function asegurarMiPerfil(abrirlo) {
-  const n = quien(); if (!S.ready || !S.db || !n || titularDe(n)) return null;
-  return once('titular|' + norm(n), async () => {
-    const suyos = S.data.colaboradores.filter((c) => norm(c.nombre) === norm(n));
-    const E = suyos.length && suyos.every((c) => c.ejemplo) ? { ejemplo: true } : {};
-    const yaTieneCuenta = S.uid && S.data.pacientes.some((x) => x.usuario_id === S.uid);
-    const r = await add('pacientes', { ...E, usuario_id: yaTieneCuenta ? null : (S.uid || null), nombre: n, apellido: null, fecha_nacimiento: null, grupo_sanguineo: null, zona: null, telefono: null, email: null });
+  const u = usuarioActual(); if (!S.ready || !S.db || !u) return null;
+  if (miPerfil()) return miPerfil().id;
+  return once('titular|' + u.id, async () => {
+    const r = await add('pacientes', { usuario_id: u.id, nombre: u.nombre, apellido: u.apellido || null, fecha_nacimiento: null, grupo_sanguineo: null, zona: null, telefono: u.telefono || null, email: null });
     if (!r) return null;
-    await add('colaboradores', { ...E, paciente_id: r.id, usuario_id: S.uid || null, nombre: n, vinculo: 'titular', permiso: 'admin', alcance: 'todo', estado: 'aceptada', invitado_por: null });
-    if (abrirlo || !S.data.pacientes.some((x) => x.id === S.paciente)) { S.paciente = r.id; LS.set('paciente', r.id); }
-    else toast('Creamos tu propio perfil, ' + n + '. Lo ves tocando el nombre de arriba.');
+    await add('colaboradores', { paciente_id: r.id, usuario_id: u.id, nombre: u.nombre, vinculo: 'titular', permiso: 'admin', alcance: 'todo', estado: 'aceptada', invitado_por: null });
+    if (abrirlo) { S.paciente = r.id; LS.set('paciente', r.id); }
     render(); return r.id;
   });
 }
@@ -458,7 +463,8 @@ function renderView() {
   if (S.noDb) return '<div class="card warn"><span class="big">Abrí esta página desde Claude</span><span>La base de datos solo funciona dentro de claude.ai o de la app de Claude, con tu cuenta.</span></div>';
   if (!S.ready) return '<p class="sub">Conectando con la base de datos…</p>';
   if (S.dbError) return '<div class="card warn"><span class="big">Se cortó la conexión con la base de datos</span><span>Recargá la página para volver a conectar.</span></div>';
-  if (!paciente() || !quien()) return renderOnboarding();
+  const paso = pasoOnb(); if (paso) return renderOnboarding(paso);
+  if (!paciente()) return renderOnboarding('cuidar');
   switch (S.view) {
     case 'turnos': return renderTurnos();
     case 'cargar': return renderCargar();
@@ -469,25 +475,60 @@ function renderView() {
 }
 const vincSelect = (id, cur) => '<select id="' + id + '">' + Object.entries(VINCULOS).map(([k, l]) => opt(k, l, cur)).join('') + '</select>';
 
-// ---------- primera vez ----------
-function renderOnboarding() {
-  const nombres = [...new Set(S.data.colaboradores.map((c) => c.nombre).filter(Boolean))];
-  let h = '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Esta es la versión de prueba. Todo lo que cargues se guarda en una base de datos y se copia a una planilla de Google Sheets.</span>';
-  if (!quien()) {
-    h += '<div class="card"><span class="h2">¿Cómo te llamás?</span><span class="sub">Así la familia sabe quién hizo cada cosa.</span>';
-    if (nombres.length) h += '<div class="chips">' + nombres.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O escribí tu nombre:</span>';
-    h += '<input type="text" id="onbNombre" placeholder="Tu nombre" autocomplete="given-name"><button class="btn block" data-a="onbNombre">Seguir</button></div>';
-  } else {
-    h += '<div class="row between"><span class="sub">Sos ' + esc(quien()) + '</span><button class="btn link" data-a="noSoy">No soy ' + esc(quien()) + '</button></div>'
-      + '<button class="card soft" style="text-align:left;cursor:pointer" data-a="miPerfil"><span class="big">Empezar por mi propio perfil</span><span class="sub">Para cuidarte a vos. Después podés sumar a quien cuides.</span></button>';
-    h += '<div class="card"><span class="h2">O empezá por alguien que cuidás</span>'
-      + '<label class="f">Nombre<input type="text" id="onbNom" placeholder="Ej.: Rosa"></label>'
-      + '<label class="f">Apellido<input type="text" id="onbApe"></label>'
-      + '<label class="f">¿Qué sos de esa persona?' + vincSelect('onbVinc', 'hijo_a') + '</label>'
-      + '<button class="btn block" data-a="nuevoPaciente">Crear el perfil</button></div>';
+// ---------- primera vez (onboarding) ----------
+// Pasos: usuario → permisos (consentimientos) → perfil propio → a quién cuida → ficha → quién ayuda → avisos.
+const PASOS = ['nombre', 'permisos', 'cuidar', 'ficha', 'sumar', 'avisos'];
+function pasoOnb() {
+  const u = usuarioActual();
+  if (!u) return 'nombre';
+  if (!S.data.consentimientos.some((c) => c.usuario_id === u.id && c.tipo === 'datos_salud' && !c.revocado_at)) return 'permisos';
+  if (!miPerfil()) return 'perfil';
+  if (u.acepta_avisos == null) return S.onb.paso || 'cuidar';
+  return null;
+}
+const chk = (id, label, text, tag, on) => '<label class="card" style="flex-direction:row;align-items:flex-start;gap:14px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="width:28px;height:28px;margin:2px 0 0;flex-shrink:0;accent-color:var(--accent)"><span style="display:flex;flex-direction:column;gap:4px"><b>' + esc(label) + '</b><span class="sub">' + esc(text) + '</span><span class="hint" style="font-weight:700">' + esc(tag) + '</span></span></label>';
+function renderOnboarding(paso) {
+  const n = PASOS.indexOf(paso); const p = paciente();
+  let h = n > 0 ? '<span class="kicker">Paso ' + (n + 1) + ' de ' + PASOS.length + '</span>' : '';
+  if (paso === 'nombre') {
+    const us = S.data.usuarios.filter((u) => !u.deleted_at);
+    h += '<span class="h1">Te damos la bienvenida a Nosune</span><span class="sub">Versión de prueba. Todo lo que cargues se guarda en una base de datos y se copia a una planilla de Google Sheets.</span>';
+    if (us.length) h += '<div class="card"><span class="h2">¿Ya empezaste?</span><span class="sub">Elegí tu usuario para seguir en este celular.</span><div class="chips">' + us.map((u) => '<button data-a="soyUsuario" data-id="' + esc(u.id) + '">' + esc([u.nombre, u.apellido].filter(Boolean).join(' ')) + '</button>').join('') + '</div></div>';
+    h += '<div class="card"><span class="h2">' + (us.length ? 'Soy nueva o nuevo' : '¿Cómo te llamás?') + '</span><span class="sub">Así la familia sabe quién hizo cada cosa.</span>'
+      + inp('uNom', 'Nombre', '', 'text', 'Tu nombre') + inp('uApe', 'Apellido', '') + inp('uTel', 'Celular (opcional)', '', 'tel') + '<button class="btn block" data-a="crearUsuario">Seguir</button></div>';
+  } else if (paso === 'permisos') {
+    h += '<span class="h1">Antes de empezar</span><span class="sub">Vas a guardar datos de salud. Por ley necesitamos que lo aceptes vos.</span>'
+      + chk('cTer', 'Acepto los términos de uso', 'Cómo funciona Nosune y qué podés esperar de nosotros.', 'Hace falta', true)
+      + chk('cSalud', 'Guardar datos de salud', 'Se guardan cifrados. Solo los ven las personas que vos elijas.', 'Hace falta', true)
+      + chk('cIa', 'Usar inteligencia artificial', 'Para entender lo que contás en el chat y armar las tareas. Si no querés, podés cargar todo a mano.', 'Si querés', true)
+      + '<span class="sub">Para grabar audios te vamos a pedir permiso la primera vez que grabes.</span><button class="btn block" data-a="aceptarPermisos">Seguir</button>';
+  } else if (paso === 'perfil') {
+    h += '<span class="h1">Armando tu perfil…</span><span class="sub">Tu propio perfil es para cuidarte a vos. Después podés sumar a quien cuides.</span><button class="btn ghost" data-a="miPerfil">Seguir</button>';
+  } else if (paso === 'cuidar') {
+    h += '<span class="h1">¿A quién más vas a cuidar?</span><span class="sub">Tu propio perfil ya está listo. Si cuidás a alguien de tu familia, sumalo ahora.</span>'
+      + '<div class="card"><span class="h2">Alguien de mi familia</span>' + inp('onbNom', 'Nombre', '', 'text', 'Ej.: Rosa') + inp('onbApe', 'Apellido', '') + '<label class="f">¿Qué sos de esa persona?' + vincSelect('onbVinc', 'hijo_a') + '</label><button class="btn block" data-a="nuevoPaciente">Sumarlo</button></div>'
+      + '<button class="btn ghost block" data-a="onbSoloYo">Por ahora, solo a mí</button>'
+      + '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos una familia de ejemplo: una mamá, dos personas que ayudan, turnos, remedios, compras y gastos. Se borra desde Ajustes.</span><button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button></div>';
+  } else if (paso === 'ficha') {
+    const mio = esMiPerfil(p);
+    h += '<span class="h1">' + (mio ? 'Tus datos de emergencia' : 'Datos de emergencia de ' + esc(p.nombre)) + '</span><span class="sub">Lo que haría falta en una guardia. Completá lo que sepas: el resto lo podés contar después en el chat.</span>'
+      + '<div class="card">' + inp('fNac', 'Fecha de nacimiento', p.fecha_nacimiento, 'date') + inp('fGrupo', 'Grupo sanguíneo', p.grupo_sanguineo, 'text', 'Ej.: 0+') + inp('fAler', 'Alergias', '', 'text', 'Ej.: penicilina') + inp('fEnf', 'Enfermedades', '', 'text', 'Ej.: hipertensión, diabetes') + '<span class="hint">Si son varias, separalas con comas.</span></div>'
+      + '<div class="card"><span class="h2">Cobertura</span>' + inp('fCob', 'Obra social o prepaga', '', 'text', 'Ej.: PAMI, OSDE') + inp('fAfil', 'N.º de afiliado (opcional)', '') + '</div>'
+      + '<div class="card"><span class="h2">A quién llamar en una emergencia</span>' + inp('fCtNom', 'Nombre', '', 'text', 'Ej.: Juan, hijo') + inp('fCtTel', 'Teléfono', '', 'tel') + '</div>'
+      + '<button class="btn block" data-a="onbFicha">Guardar y seguir</button><button class="btn link" data-a="onbPaso" data-v="sumar">Lo completo después</button>';
+  } else if (paso === 'sumar') {
+    const ya = new Set(colabs().map((c) => c.usuario_id).filter(Boolean));
+    const otros = S.data.usuarios.filter((u) => u.id !== S.usuario && !ya.has(u.id) && !u.deleted_at);
+    h += '<span class="h1">¿Quién más ayuda' + (esMiPerfil(p) ? ' con vos' : ' con ' + esc(p.nombre)) + '?</span><span class="sub">Cuando se suman, cada uno ve lo que le toca y le avisamos. Así nadie se queda con todo.</span>';
+    if (otros.length) h += '<div class="card"><span class="h2">Personas que ya usan Nosune</span>' + otros.map((u) => '<label class="row" style="min-height:48px;font-weight:600"><input type="checkbox" id="su_' + esc(u.id) + '" style="width:26px;height:26px;accent-color:var(--accent)"> ' + esc([u.nombre, u.apellido].filter(Boolean).join(' ')) + '</label>').join('') + '</div>';
+    h += '<div class="card"><span class="h2">Alguien que no usa la app</span><span class="sub">Por ejemplo, una cuidadora. Queda anotada para asignarle tareas.</span>' + inp('sNom', 'Nombre', '') + '<label class="f">¿Qué es' + (esMiPerfil(p) ? ' tuyo' : ' de ' + esc(p.nombre)) + '?' + vincSelect('sVinc', 'cuidadora') + '</label></div>'
+      + '<label class="f">¿Qué van a poder ver?' + sel('sAlc', ALCANCES, 'todo') + '</label>'
+      + '<button class="btn block" data-a="onbSumar">Sumar y seguir</button><button class="btn link" data-a="onbPaso" data-v="avisos">Lo hago después</button>';
+  } else if (paso === 'avisos') {
+    h += '<span class="h1">¿Te avisamos cuando haya algo para hacer?</span><span class="sub">Solo lo importante. Por ejemplo:</span>'
+      + '<div class="card"><span>Mañana a las 10:30 es el turno de Cardiología. Va Juan.</span></div><div class="card"><span>Nadie se encarga de pedir el turno con traumatología.</span></div>'
+      + '<button class="btn block" data-a="onbAvisos" data-v="1">Sí, avisame</button><button class="btn ghost block" data-a="onbAvisos" data-v="0">Ahora no</button>';
   }
-  h += '<div class="card soft"><span class="h2">¿Querés ver cómo funciona primero?</span><span>Cargamos datos de ejemplo: una mamá, dos personas que ayudan, turnos, remedios, compras y gastos. Quedan marcados como ejemplo y los podés borrar desde Ajustes.</span>'
-    + (quien() ? '<button class="btn ghost block" data-a="seed">Cargar datos de ejemplo</button>' : '<span class="hint">Primero decinos cómo te llamás.</span>') + '</div>';
   return h;
 }
 
@@ -523,7 +564,7 @@ function renderInicio() {
     const d = diffDays(c.prox, f);
     h += '<section class="card"><span class="kicker">Para comprar</span><span class="big">' + esc(c.t.titulo) + '</span><span class="sub">' + esc(cuandoComprar(d)) + ' · ' + esc(respTexto(c.t.responsable_colaborador_id)) + '</span><a class="btn ghost small" href="#compras">Ir a compras</a></section>';
   });
-  const cuidaA = S.data.colaboradores.filter((c) => norm(c.nombre) === norm(quien()) && c.vinculo !== 'titular').length;
+  const cuidaA = S.data.colaboradores.filter((c) => c.usuario_id === S.usuario && c.vinculo !== 'titular').length;
   if (esMiPerfil(p) && !cuidaA) h += '<section class="card soft"><span class="h2">¿Cuidás también a alguien más?</span><span>Sumá a tu mamá, tu papá o quien cuides. Vas a poder pasar de un perfil a otro tocando el nombre de arriba.</span><button class="btn ghost" data-a="sheet" data-v="pacientes">Agregar a alguien</button></section>';
   h += '<a class="card soft" href="#cargar" style="text-decoration:none;color:inherit"><span class="row">' + svg('mic', 28) + '<span class="grow"><span class="h2">¿Alguna novedad?</span><br><span class="sub">Contala con tus palabras y la ordenamos.</span></span></span></a>';
   return h;
@@ -966,14 +1007,14 @@ function sheetTarea() {
 function renderSheet() {
   const s = S.sheet; let h = '<div class="wrap">'; const p = paciente();
   if (s.v === 'pacientes') {
-    const mio = miPerfil(); const lista = (mio ? [mio] : []).concat(S.data.pacientes.filter((x) => !mio || x.id !== mio.id));
+    const mio = miPerfil(); const lista = (mio ? [mio] : []).concat(misPacientes().filter((x) => !mio || x.id !== mio.id));
     h += sheetHead('¿A quién querés ver?') + (!mio && quien() ? '<button class="card soft" style="text-align:left;cursor:pointer" data-a="miPerfil"><span class="big">Mi propio perfil</span><span class="sub">Para cuidarte a vos: tus turnos, remedios y tareas.</span></button>' : '') + lista.map((x) => '<button class="card" style="text-align:left;cursor:pointer;' + (p && x.id === p.id ? 'border:3px solid var(--accent)' : '') + '" data-a="paciente" data-id="' + esc(x.id) + '"><span class="big">' + esc(nombrePac(x)) + (mio && x.id === mio.id ? ' (vos)' : '') + '</span><span class="sub">' + (mio && x.id === mio.id ? 'Tu propio perfil · ' : '') + esc(S.data.colaboradores.filter((c) => c.paciente_id === x.id && c.vinculo !== 'titular').map((c) => c.nombre).join(', ') || (mio && x.id === mio.id ? 'Todavía no sumaste a nadie' : 'Sin colaboradores')) + (x.ejemplo ? ' · ejemplo' : '') + '</span></button>').join('')
       + '<div class="card"><span class="h2">Agregar a alguien que cuidás</span>' + inp('npNom', 'Nombre', '') + inp('npApe', 'Apellido', '') + '<label class="f">¿Qué sos de esa persona?' + vincSelect('npVinc', 'hijo_a') + '</label><button class="btn" data-a="nuevoPaciente">Agregar</button></div>';
   } else if (s.v === 'ajustes') {
-    h += sheetHead('Ajustes') + renderBaseCard() + '<span class="h2">¿Quién sos?</span><span class="sub">Lo que marques en este celular queda a tu nombre. Para probar como otra persona de la familia, elegila acá.</span>'
-      + '<div class="chips">' + colabs().map((c) => '<button' + (norm(c.nombre) === norm(quien()) ? ' class="pri"' : '') + ' data-a="soy" data-v="' + esc(c.nombre) + '">' + esc(c.nombre) + '</button>').join('') + '</div>'
+    const ya = new Set(colabs().map((c) => c.usuario_id).filter(Boolean)); const otros = S.data.usuarios.filter((u) => !ya.has(u.id) && !u.deleted_at);
+    h += sheetHead('Ajustes') + renderBaseCard() + '<div class="card"><span class="h2">Sos ' + esc(quien()) + '</span><span class="sub">Lo que hagas en este celular queda a tu nombre. Para usar la app como otra persona (por ejemplo, para probar), cambiá de usuario.</span><button class="btn ghost" data-a="cambiarUsuario">Cambiar de usuario</button></div>'
       + '<span class="h2">Quién ayuda con ' + esc(p.nombre) + '</span>' + colabs().map((c) => '<div class="card"><b>' + esc(c.nombre) + '</b><span class="sub">' + esc([VINCULOS[c.vinculo] || c.vinculo, PERMISOS[c.permiso] || c.permiso, ALCANCES[c.alcance] || c.alcance].join(' · ')) + '</span></div>').join('')
-      + '<div class="card"><span class="h2">Sumar a alguien</span>' + inp('ncNom', 'Nombre', '') + '<label class="f">¿Qué es de ' + esc(p.nombre) + '?' + vincSelect('ncVinc', 'hijo_a') + '</label><label class="f">¿Qué puede ver?' + sel('ncAlc', ALCANCES, 'todo') + '</label><label class="f">¿Qué puede hacer?' + sel('ncPerm', PERMISOS, 'editor') + '</label><span class="hint">En esta prueba todos ven todo: el permiso queda guardado, pero la app todavía no lo aplica.</span><button class="btn" data-a="nuevoColab">Sumar</button></div>' + renderEjemplosCard();
+      + '<div class="card"><span class="h2">Sumar a alguien</span>' + (otros.length ? '<label class="f">¿Ya usa Nosune?<select id="ncUsu">' + opt('', 'No: lo anoto por nombre', '') + otros.map((u) => opt(u.id, 'Sí: ' + [u.nombre, u.apellido].filter(Boolean).join(' '), '')).join('') + '</select></label>' : '') + inp('ncNom', 'Nombre (si no usa la app)', '') + '<label class="f">¿Qué es de ' + esc(p.nombre) + '?' + vincSelect('ncVinc', 'hijo_a') + '</label><label class="f">¿Qué puede ver?' + sel('ncAlc', ALCANCES, 'todo') + '</label><label class="f">¿Qué puede hacer?' + sel('ncPerm', PERMISOS, 'editor') + '</label><span class="hint">En esta prueba todos ven todo: el permiso queda guardado, pero la app todavía no lo aplica.</span><button class="btn" data-a="nuevoColab">Sumar</button></div>' + renderEjemplosCard();
   } else if (s.v === 'ficha') h += sheetFicha();
   else if (s.v === 'perfil') h += sheetPerfil();
   else if (s.v === 'evento') { const e = byId('eventos', s.id); h += e ? sheetEvento(e) : sheetHead('Turno') + '<p class="empty">Este turno ya no existe.</p>'; }
@@ -1088,8 +1129,8 @@ async function seed() {
   const f = hoy(); const E = { ejemplo: true }; const A = (col, o) => add(col, { ...E, ...o }); const ahora = new Date().toISOString();
   const pr = await A('pacientes', { nombre: 'Rosa', apellido: 'Gómez', fecha_nacimiento: (new Date().getFullYear() - 78) + '-03-14', grupo_sanguineo: '0+', zona: null, telefono: null, email: null });
   if (!pr) return; const P = { paciente_id: pr.id }; S.paciente = pr.id; LS.set('paciente', pr.id);
-  const C = (o) => A('colaboradores', { ...P, usuario_id: null, invitado_por: S.uid || null, estado: 'aceptada', ...o });
-  const yoC = await C({ nombre: quien(), vinculo: 'hijo_a', permiso: 'admin', alcance: 'todo', usuario_id: S.uid || null, invitado_por: null });
+  const C = (o) => A('colaboradores', { ...P, usuario_id: null, invitado_por: S.usuario || null, estado: 'aceptada', ...o });
+  const yoC = await C({ nombre: quien(), vinculo: 'hijo_a', permiso: 'admin', alcance: 'todo', usuario_id: S.usuario || null, invitado_por: null });
   const juan = await C({ nombre: 'Juan', vinculo: 'hijo_a', permiso: 'editor', alcance: 'todo' });
   const laura = await C({ nombre: 'Laura', vinculo: 'cuidadora', permiso: 'editor', alcance: 'solo_tareas' });
   if (!yoC || !juan || !laura) return;
@@ -1133,6 +1174,7 @@ async function seed() {
   await A('gastos', { ...P, fecha: addDays(f, -26), monto: 18500, moneda: 'ARS', categoria: 'remedios', concepto: 'Enalapril 10 mg', lugar: 'Farmacia', pagado_por_colaborador_id: juan.id, comprobante_documento_id: null, tarea_id: cEna.id, evento_id: null, carga_id: cm.id });
   await A('gastos', { ...P, fecha: addDays(f, -2), monto: 7000, moneda: 'ARS', categoria: 'consultas', concepto: 'Bono de consulta', lugar: 'Dermatología', pagado_por_colaborador_id: yoC.id, comprobante_documento_id: null, tarea_id: null, evento_id: null, carga_id: cm.id });
   await A('notas_parte', { ...P, autor_colaborador_id: laura.id, fecha: addDays(f, -1), texto: 'Durmió bien la siesta. Al mediodía comió poco y dijo que le dolía la rodilla.' });
+  if (usuarioActual() && usuarioActual().acepta_avisos == null) S.onb.paso = 'avisos';
   toast('Cargamos datos de ejemplo.'); S.sheet = null; S.view = 'inicio'; location.hash = '#inicio'; render();
 }
 async function borrarEjemplos() {
@@ -1152,21 +1194,59 @@ document.addEventListener('click', async (ev) => {
     case 'cerrar': S.sheet = null; S.confirm = null; render(); break;
     case 'volver': S.sheet = S.sheet && S.sheet.back ? { v: S.sheet.back } : null; render(); break;
     case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
-    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'ajustes')) S.sheet = null; render(); break;
-    case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } S.quien = n; LS.set('quien', n); render(); await asegurarMiPerfil(true); break; }
-    case 'noSoy': S.quien = ''; LS.set('quien', ''); render(); break;
-    case 'miPerfil': { const id = miPerfil() ? miPerfil().id : await asegurarMiPerfil(true); if (id) { S.paciente = id; LS.set('paciente', id); } S.sheet = null; S.chat = null; render(); break; }
+    case 'soyUsuario': S.usuario = id; LS.set('usuario', id); S.paciente = ''; S.onb = {}; S.chat = null; S.sheet = null; render(); break;
+    case 'cambiarUsuario': S.usuario = ''; LS.set('usuario', ''); S.paciente = ''; S.onb = {}; S.chat = null; S.sheet = null; location.hash = '#inicio'; render(); break;
+    case 'crearUsuario': {
+      const n = val('uNom'); if (!n) { toast('Escribí tu nombre.'); break; }
+      const ap = val('uApe') || null;
+      if (S.data.usuarios.some((u) => norm([u.nombre, u.apellido].filter(Boolean).join(' ')) === norm([n, ap].filter(Boolean).join(' ')))) { toast('Ya hay un usuario con ese nombre: elegilo arriba.'); break; }
+      const r = await add('usuarios', { email: null, nombre: n, apellido: ap, telefono: val('uTel') || null, proveedor_auth: 'claude', acepta_avisos: null, deleted_at: null });
+      if (r) { S.usuario = r.id; LS.set('usuario', r.id); S.paciente = ''; S.onb = {}; render(); window.scrollTo(0, 0); }
+      break;
+    }
+    case 'aceptarPermisos': {
+      const on = (k) => !!(document.getElementById(k) || {}).checked;
+      if (!on('cTer') || !on('cSalud')) { toast('Para seguir hacen falta los dos primeros.'); break; }
+      const ahora = new Date().toISOString();
+      for (const [k, tipo] of [['cTer', 'terminos'], ['cSalud', 'datos_salud'], ['cIa', 'uso_ia']]) if (on(k)) await add('consentimientos', { usuario_id: S.usuario, tipo, version: '2026-12', aceptado_at: ahora, revocado_at: null });
+      S.onb.paso = 'cuidar'; await asegurarMiPerfil(true); render(); window.scrollTo(0, 0); break;
+    }
+    case 'onbSoloYo': { const m = miPerfil(); if (m) { S.paciente = m.id; LS.set('paciente', m.id); } S.onb.paso = 'ficha'; render(); window.scrollTo(0, 0); break; }
+    case 'onbPaso': S.onb.paso = v; render(); window.scrollTo(0, 0); break;
+    case 'onbFicha': {
+      const o = {}; if (val('fNac')) o.fecha_nacimiento = val('fNac'); if (val('fGrupo')) o.grupo_sanguineo = val('fGrupo');
+      if (Object.keys(o).length) await upd('pacientes', p.id, o);
+      const lista = (k) => val(k).split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+      for (const x of lista('fAler')) await add('condiciones', { paciente_id: p.id, tipo: 'alergia', nombre: x, detalle: null, carpeta_id: null, activa: true });
+      for (const x of lista('fEnf')) await add('condiciones', { paciente_id: p.id, tipo: 'enfermedad', nombre: x, detalle: null, carpeta_id: null, activa: true });
+      if (val('fCob')) {
+        const ent = await asegurar('entidades_cobertura', val('fCob'), { tipo: /pami/i.test(val('fCob')) ? 'pami' : 'otra', codigo_sss: null });
+        const plan = S.data.planes.find((x) => x.entidad_id === ent && x.nombre === 'Sin plan') || await add('planes', { entidad_id: ent, nombre: 'Sin plan' });
+        if (plan) await add('paciente_coberturas', { paciente_id: p.id, plan_id: plan.id, nro_afiliado: val('fAfil') || null, es_principal: true, vigente: true });
+      }
+      if (val('fCtNom') && val('fCtTel')) await add('contactos_emergencia', { paciente_id: p.id, colaborador_id: null, nombre: val('fCtNom'), vinculo: null, telefono: val('fCtTel'), nota: null, orden: 1 });
+      S.onb.paso = 'sumar'; render(); window.scrollTo(0, 0); break;
+    }
+    case 'onbSumar': {
+      const alc = val('sAlc') || 'todo';
+      for (const u of S.data.usuarios) { const el = document.getElementById('su_' + u.id); if (el && el.checked) await add('colaboradores', { paciente_id: p.id, usuario_id: u.id, nombre: u.nombre, vinculo: 'otro', permiso: 'editor', alcance: alc, estado: 'aceptada', invitado_por: S.usuario }); }
+      if (val('sNom')) await add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: val('sNom'), vinculo: val('sVinc') || 'otro', permiso: 'editor', alcance: alc, estado: 'pendiente', invitado_por: S.usuario });
+      S.onb.paso = 'avisos'; render(); window.scrollTo(0, 0); break;
+    }
+    case 'onbAvisos': await upd('usuarios', S.usuario, { acepta_avisos: v === '1' }); S.onb = {}; toast('¡Listo! Ya podés usar Nosune.'); location.hash = '#inicio'; render(); break;
+    case 'miPerfil': { const id = await asegurarMiPerfil(true); if (id) { S.paciente = id; LS.set('paciente', id); } S.sheet = null; S.chat = null; render(); break; }
     case 'nuevoPaciente': {
       const onb = !S.sheet; const n = val(onb ? 'onbNom' : 'npNom'); if (!n) { toast('Escribí el nombre.'); break; }
+      if (!S.usuario) break;
       const r = await add('pacientes', { nombre: n, apellido: val(onb ? 'onbApe' : 'npApe') || null, fecha_nacimiento: null, grupo_sanguineo: null, zona: null, telefono: null, email: null });
       if (!r) break;
-      await add('colaboradores', { paciente_id: r.id, usuario_id: S.uid || null, nombre: quien(), vinculo: val(onb ? 'onbVinc' : 'npVinc') || 'otro', permiso: 'admin', alcance: 'todo', estado: 'aceptada', invitado_por: null });
-      S.paciente = r.id; LS.set('paciente', r.id); S.sheet = null; S.chat = null; toast('Creamos el perfil de ' + n + '.'); render(); break;
+      await add('colaboradores', { paciente_id: r.id, usuario_id: S.usuario, nombre: quien(), vinculo: val(onb ? 'onbVinc' : 'npVinc') || 'otro', permiso: 'admin', alcance: 'todo', estado: 'aceptada', invitado_por: null });
+      S.paciente = r.id; LS.set('paciente', r.id); S.sheet = null; S.chat = null; if (onb) S.onb.paso = 'ficha'; else toast('Creamos el perfil de ' + n + '.'); render(); window.scrollTo(0, 0); break;
     }
     case 'nuevoColab': {
-      const n = val('ncNom'); if (!n) { toast('Escribí el nombre.'); break; }
-      if (colabs().some((c) => norm(c.nombre) === norm(n))) { toast(n + ' ya está.'); break; }
-      await add('colaboradores', { paciente_id: p.id, usuario_id: null, nombre: n, vinculo: val('ncVinc') || 'otro', permiso: val('ncPerm') || 'editor', alcance: val('ncAlc') || 'todo', estado: 'pendiente', invitado_por: S.uid || null });
+      const u = byId('usuarios', val('ncUsu')); const n = u ? u.nombre : val('ncNom'); if (!n) { toast('Elegí a alguien o escribí el nombre.'); break; }
+      if (colabs().some((c) => (u && c.usuario_id === u.id) || (!u && norm(c.nombre) === norm(n)))) { toast(n + ' ya está.'); break; }
+      await add('colaboradores', { paciente_id: p.id, usuario_id: u ? u.id : null, nombre: n, vinculo: val('ncVinc') || 'otro', permiso: val('ncPerm') || 'editor', alcance: val('ncAlc') || 'todo', estado: u ? 'aceptada' : 'pendiente', invitado_por: S.usuario || null });
       toast('Sumamos a ' + n + '.'); render(); break;
     }
     case 'seed': await seed(); break;
@@ -1351,7 +1431,7 @@ async function init() {
   COLS.forEach((c) => {
     db.collection(c).onSnapshot((snap) => {
       S.data[c] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) S.ready = true; }
+      if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) { S.ready = true; if (pasoOnb() === 'perfil') asegurarMiPerfil(true); } }
       scheduleRender(); programarSync();
     }, (err) => { S.dbError = (err && err.code) || 'unavailable'; scheduleRender(); });
   });

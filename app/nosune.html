@@ -478,7 +478,9 @@ function renderOnboarding() {
     if (nombres.length) h += '<div class="chips">' + nombres.map((n) => '<button data-a="soy" data-v="' + esc(n) + '">Soy ' + esc(n) + '</button>').join('') + '</div><span class="hint">O escribí tu nombre:</span>';
     h += '<input type="text" id="onbNombre" placeholder="Tu nombre" autocomplete="given-name"><button class="btn block" data-a="onbNombre">Seguir</button></div>';
   } else {
-    h += '<div class="card"><span class="h2">¿A quién vas a cuidar?</span>'
+    h += '<div class="row between"><span class="sub">Sos ' + esc(quien()) + '</span><button class="btn link" data-a="noSoy">No soy ' + esc(quien()) + '</button></div>'
+      + '<button class="card soft" style="text-align:left;cursor:pointer" data-a="miPerfil"><span class="big">Empezar por mi propio perfil</span><span class="sub">Para cuidarte a vos. Después podés sumar a quien cuides.</span></button>';
+    h += '<div class="card"><span class="h2">O empezá por alguien que cuidás</span>'
       + '<label class="f">Nombre<input type="text" id="onbNom" placeholder="Ej.: Rosa"></label>'
       + '<label class="f">Apellido<input type="text" id="onbApe"></label>'
       + '<label class="f">¿Qué sos de esa persona?' + vincSelect('onbVinc', 'hijo_a') + '</label>'
@@ -1150,8 +1152,9 @@ document.addEventListener('click', async (ev) => {
     case 'cerrar': S.sheet = null; S.confirm = null; render(); break;
     case 'volver': S.sheet = S.sheet && S.sheet.back ? { v: S.sheet.back } : null; render(); break;
     case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
-    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'ajustes')) S.sheet = null; render(); asegurarMiPerfil(!paciente()); break;
+    case 'soy': S.quien = v; LS.set('quien', v); if (!(S.sheet && S.sheet.v === 'ajustes')) S.sheet = null; render(); break;
     case 'onbNombre': { const n = val('onbNombre'); if (!n) { toast('Escribí tu nombre.'); break; } S.quien = n; LS.set('quien', n); render(); await asegurarMiPerfil(true); break; }
+    case 'noSoy': S.quien = ''; LS.set('quien', ''); render(); break;
     case 'miPerfil': { const id = miPerfil() ? miPerfil().id : await asegurarMiPerfil(true); if (id) { S.paciente = id; LS.set('paciente', id); } S.sheet = null; S.chat = null; render(); break; }
     case 'nuevoPaciente': {
       const onb = !S.sheet; const n = val(onb ? 'onbNom' : 'npNom'); if (!n) { toast('Escribí el nombre.'); break; }
@@ -1348,7 +1351,7 @@ async function init() {
   COLS.forEach((c) => {
     db.collection(c).onSnapshot((snap) => {
       S.data[c] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) { S.ready = true; asegurarMiPerfil(false); } }
+      if (!S.loaded.has(c)) { S.loaded.add(c); pending--; if (pending === 0) S.ready = true; }
       scheduleRender(); programarSync();
     }, (err) => { S.dbError = (err && err.code) || 'unavailable'; scheduleRender(); });
   });

@@ -850,7 +850,7 @@ function newChat(eventoId) {
     ? 'Contame cómo le fue a ' + p.nombre + ' en ' + tituloEvento(e) + ' (' + fechaLarga(fechaDe(e.fecha_hora)) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
     : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo, un gasto o cómo está hoy. Yo lo ordeno y te pregunto lo que falte.' }], result: null, qi: 0, ctl: null };
 }
-const ITEM_TIPOS = ['consulta', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
+const ITEM_TIPOS = ['consulta', 'actualizar_turno', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
 function itemTexto(it) {
   const resp = (n) => (n && !/^nadie/i.test(n) ? 'Se encarga ' + n : 'Nadie se encarga todavía');
   switch (it.tipo) {
@@ -865,6 +865,7 @@ function itemTexto(it) {
     case 'condicion': return ['!', it.tipoCondicion === 'alergia' ? 'Alergia' : it.tipoCondicion === 'enfermedad' ? 'Enfermedad' : 'Dato de salud', it.nombre || '', it.detalle || ''];
     case 'gasto': return ['$', 'Gasto', (it.concepto || 'Gasto') + ' · ' + plata(it.monto), [CATEGORIAS[it.categoria], it.lugar, it.pagadoPor ? 'pagó ' + it.pagadoPor : null].filter(Boolean).join(' · ')];
     case 'nota': return ['N', 'Cómo está', it.texto || '', ''];
+    case 'actualizar_turno': { const e = byId('eventos', it.eventoId); return ['T', 'Suma al turno', e ? tituloEvento(e) + ' · ' + fechaLarga(fechaDe(e.fecha_hora)) : 'Un turno ya cargado', [it.motivo, it.indicaciones, it.acompanante ? 'Va con ' + it.acompanante : null].filter(Boolean).join(' · ')]; }
     default: return ['?', it.tipo, '', ''];
   }
 }
@@ -904,7 +905,7 @@ function renderComposer() {
 }
 function buildPrompt(texto) {
   const p = paciente(); const c = S.chat;
-  const ev = eventosPac().slice(-15).map((e) => ({ id: e.id, titulo: tituloEvento(e), medico: nomMedico(byId('medicos', e.medico_id)), fecha: fechaDe(e.fecha_hora), estado: e.estado }));
+  const ev = eventosPac().slice(-15).map((e) => ({ id: e.id, tipo: e.tipo, titulo: tituloEvento(e), medico: nomMedico(byId('medicos', e.medico_id)), fecha: fechaDe(e.fecha_hora), estado: e.estado, motivo: e.motivo || null }));
   const meds = delPac('paciente_medicos').map((pm) => nomMedico(byId('medicos', pm.medico_id))).filter(Boolean);
   const trats = delPac('tratamientos').filter((t) => t.activo).map((t) => [t.medicamento, t.dosis].filter(Boolean).join(' '));
   return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan.\n'
@@ -928,14 +929,18 @@ function buildPrompt(texto) {
     + ' {"tipo":"medico","nombre":"","especialidad":"","institucion":"","telefono":""},\n'
     + ' {"tipo":"condicion","tipoCondicion":"alergia|enfermedad|otra","nombre":"","detalle":""},\n'
     + ' {"tipo":"gasto","concepto":"","monto":0,"categoria":"remedios|consultas|estudios|cuidado|traslados|otro","lugar":"","pagadoPor":"nombre o null","fecha":"YYYY-MM-DD"},\n'
-    + ' {"tipo":"nota","texto":"cómo está: sueño, comida, ánimo, novedades que no son tareas"}\n'
-    + '],\n"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"]}]}\n\n'
+    + ' {"tipo":"actualizar_turno","eventoId":"id de un turno de la lista","motivo":"por qué va, o null","indicaciones":"o null","acompanante":"nombre o null"},\n'
+    + ' {"tipo":"nota","texto":"cómo está la persona, en tercera persona: síntomas, sueño, comida, ánimo"}\n'
+    + '],\n"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"],"valores":["solo si la respuesta es un id: el id de cada opción, en el mismo orden"]}]}\n\n'
     + 'Reglas:\n- Incluí solo los items que el mensaje justifica; no inventes datos.\n'
     + '- Un remedio nuevo o un cambio de dosis es un item "tratamiento" (con "comprar": true si hay que comprarlo). No lo repitas como "tarea" ni como "compra".\n'
     + '- Un turno con fecha es "turno". Un turno que todavía hay que pedir es "sacar_turno". Un estudio que pidió el médico es "estudio".\n'
     + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. Si no se puede saber, null.\n'
     + '- "dias" son números del 0 (domingo) al 6 (sábado). Un tratamiento "por un mes" lleva "hasta".\n'
     + '- Un médico nuevo que no está en la lista va como item "medico".\n'
+    + '- Si el mensaje habla de un turno que ya está en la lista (por ejemplo \"por eso saqué turno\"), NO crees otro: usá \"actualizar_turno\" con su id y completá el motivo con lo que cuenta. Si hay más de un turno posible, preguntá con campo \"eventoId\", una opción por turno (título y fecha) y en \"valores\" sus ids.\n'
+    + '- \"nota\" es solo para cómo está la persona. No metas ahí turnos, estudios ni tareas.\n'
+    + '- Una pregunta solo completa un dato que falta de un item (responsable, hora, fecha, nombre de un remedio, eventoId, etc.). Nunca preguntes para confirmar algo que ya sabés y nunca uses \"texto\" ni \"que_dijeron\" como campo.\n'
     + '- Preguntas: como máximo 4, solo de datos importantes que faltan (nombre de un remedio, horario, quién se encarga, fecha de un turno). Cada una con 2 a 4 opciones cortas. Para quién se encarga, ofrecé los nombres de las personas que ayudan y "Nadie todavía". "item" es el índice en "items".\n'
     + '- Escribí en español rioplatense, con voseo, frases cortas y simples.';
 }
@@ -953,13 +958,13 @@ async function enviar(texto) {
     const r = await S.sample.json(buildPrompt(texto), { signal: ctl.signal, cache: false });
     if (S.chat !== c) return;
     const items = (Array.isArray(r && r.items) ? r.items : []).filter((it) => it && ITEM_TIPOS.includes(it.tipo));
-    const preguntas = (Array.isArray(r && r.preguntas) ? r.preguntas : []).filter((q) => q && Number.isInteger(q.item) && items[q.item] && q.campo && q.pregunta).slice(0, 4);
+    const preguntas = (Array.isArray(r && r.preguntas) ? r.preguntas : []).filter((q) => q && Number.isInteger(q.item) && items[q.item] && CAMPOS_PREGUNTA.includes(q.campo) && q.pregunta).slice(0, 4);
     const evId = c.eventoId || (r && typeof r.eventoAsociadoId === 'string' && byId('eventos', r.eventoAsociadoId) ? r.eventoAsociadoId : null);
     c.result = { items, preguntas, eventoAsociadoId: evId, respuesta: String((r && r.respuesta) || '') };
     if (!items.length) { c.msgs.push({ who: 'bot', text: (c.result.respuesta ? c.result.respuesta + '\n\n' : '') + 'No encontré nada para guardar. ¿Me contás un poco más?' }); c.phase = 'idle'; render(); scrollEnd(); return; }
     c.msgs.push({ who: 'found', text: c.result.respuesta || 'Entendí esto:', items });
     c.qi = 0;
-    if (preguntas.length) { c.msgs.push({ who: 'bot', text: 'Me faltan ' + preguntas.length + (preguntas.length === 1 ? ' dato.' : ' datos.') + ' ' + preguntas[0].pregunta }); c.phase = 'asking'; }
+    if (preguntas.length) { c.msgs.push({ who: 'bot', text: (preguntas.length === 1 ? 'Me falta un dato.' : 'Me faltan ' + preguntas.length + ' datos.') + ' ' + preguntas[0].pregunta }); c.phase = 'asking'; }
     else toReview();
   } catch (e) {
     if (S.chat !== c) return;
@@ -971,12 +976,16 @@ async function enviar(texto) {
   }
   render(); scrollEnd();
 }
+const CAMPOS_PREGUNTA = ['responsable', 'acompanante', 'pagadoPor', 'responsableCompra', 'hora', 'horas', 'fecha', 'hasta', 'cadaDias', 'diaMes', 'dias', 'frecuencia', 'medicamento', 'dosis', 'nombre', 'titulo', 'especialidad', 'medico', 'institucion', 'monto', 'concepto', 'categoria', 'lugar', 'motivo', 'indicaciones', 'tipoEvento', 'tipoTarea', 'tipoCondicion', 'eventoId'];
 function responder(valor, libre) {
   const c = S.chat; const q = c.result.preguntas[c.qi]; const it = c.result.items[q.item];
   if (valor === 'later') { c.msgs.push({ who: 'me', text: 'Más tarde' }); q.respuesta = null; c.pendientes = (c.pendientes || []).concat(q.pregunta); }
   else {
-    let v = libre ? valor : (q.opciones || [])[Number(valor)];
+    const idx = Number(valor); let v = libre ? valor : (q.opciones || [])[idx];
     c.msgs.push({ who: 'me', text: String(v) }); q.respuesta = String(v);
+    if (!libre && Array.isArray(q.valores) && q.valores[idx] != null) v = q.valores[idx];
+    // Una respuesta solo completa un dato que falta: nunca pisa un texto ya armado (la nota, lo que dijo el médico).
+    if (!CAMPOS_PREGUNTA.includes(q.campo) || (q.campo === 'eventoId' && !byId('eventos', v))) { c.qi++; if (c.qi < c.result.preguntas.length) c.msgs.push({ who: 'bot', text: c.result.preguntas[c.qi].pregunta }); else toReview(); clearInput(); render(); scrollEnd(); return; }
     if (['responsable', 'acompanante', 'pagadoPor', 'responsableCompra'].includes(q.campo)) v = /nadie/i.test(v) ? null : v;
     if (['cadaDias', 'diaMes', 'monto'].includes(q.campo)) { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); v = Number.isFinite(n) ? n : it[q.campo]; }
     if (q.campo === 'hora') { const m = String(v).match(/(\d{1,2})(?::(\d{2}))?/); v = m ? z2(Math.min(23, +m[1])) + ':' + (m[2] || '00') : v; }
@@ -1061,6 +1070,15 @@ async function guardarItem(it, ctx) {
     case 'gasto': {
       const m = Number(it.monto); if (!(m > 0)) return null;
       return add('gastos', { ...P, fecha: validDate(it.fecha) ? it.fecha : f, monto: m, moneda: 'ARS', categoria: CATEGORIAS[it.categoria] ? it.categoria : 'otro', concepto: it.concepto || 'Gasto', lugar: it.lugar || null, pagado_por_colaborador_id: await colabId(it.pagadoPor), comprobante_documento_id: null, tarea_id: null, evento_id: ctx.eventoId || null, carga_id: ctx.cargaId });
+    }
+    case 'actualizar_turno': {
+      const e = byId('eventos', it.eventoId); if (!e || e.paciente_id !== p.id) return null;
+      const o = {};
+      if (it.motivo) o.motivo = e.motivo && !norm(e.motivo).includes(norm(it.motivo)) ? e.motivo + '. ' + it.motivo : it.motivo;
+      if (it.indicaciones) o.indicaciones = it.indicaciones;
+      const ac = await colabId(it.acompanante); if (ac) o.acompanante_colaborador_id = ac;
+      if (!ctx.eventoId) { ctx.eventoId = e.id; await upd('cargas', ctx.cargaId, { evento_id: e.id }); }
+      return Object.keys(o).length ? upd('eventos', e.id, o) : true;
     }
     case 'nota': return it.texto ? add('notas_parte', { ...P, autor_colaborador_id: await yoId(), fecha: f, texto: it.texto }) : null;
   }

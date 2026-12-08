@@ -855,7 +855,8 @@ function newChat(eventoId) {
   const p = paciente(); const e = eventoId ? byId('eventos', eventoId) : null;
   S.chat = { eventoId: e ? e.id : null, phase: 'idle', msgs: [{ who: 'bot', text: e
     ? 'Contame cómo le fue a ' + p.nombre + ' en ' + tituloEvento(e) + ' (' + fechaLarga(fechaDe(e.fecha_hora)) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
-    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo, un gasto o cómo está hoy. Yo lo ordeno y te pregunto lo que falte.' }], result: null, qi: 0, ctl: null };
+    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo, un gasto o cómo está hoy. Yo lo ordeno y te pregunto lo que falte.' }], result: null, hist: [], pregunta: null, nPreg: 0, ctl: null };
+  S.chat.hist.push({ de: 'nosune', texto: S.chat.msgs[0].text });
 }
 const ITEM_TIPOS = ['consulta', 'actualizar_turno', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
 function itemTexto(it) {
@@ -897,35 +898,37 @@ const opcionesManual = () => '<div class="tiles">' + MANUAL.map(([v, ic, t, d, c
 function renderComposer() {
   const c = S.chat || {}; let chips = '';
   if (c.phase === 'asking') {
-    const q = c.result.preguntas[c.qi];
-    chips = '<div class="chips">' + (q.opciones || []).map((o, i) => '<button data-a="resp" data-v="' + i + '">' + esc(o) + '</button>').join('') + '<button data-a="resp" data-v="later">Más tarde</button></div>';
+    const q = c.pregunta;
+    chips = '<div class="chips">' + (q && q.opciones ? q.opciones.map((o, i) => '<button data-a="resp" data-v="' + i + '">' + esc(o) + '</button>').join('') : '') + (c.result && c.result.items.length ? '<button data-a="aRevisar" class="pri">Listo, revisar</button>' : '') + '</div>';
   } else if (c.phase === 'review') {
-    return '<div class="composer"><div class="wrap"><div class="row"><button class="btn grow" data-a="guardarTodo">Guardar todo</button><button class="btn ghost" data-a="nuevoChat">Descartar</button></div></div></div>';
+    return '<div class="composer"><div class="wrap"><div class="row"><button class="btn grow" data-a="guardarTodo">Guardar todo</button><button class="btn ghost" data-a="corregir">Corregir</button></div><button class="btn link" data-a="nuevoChat">Descartar</button></div></div>';
   } else if (c.phase === 'idle' || c.phase === 'error' || c.phase === 'done') {
     chips = '';
   }
   const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
-    + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'O escribí tu respuesta' : 'Escribí o dictá con el micrófono del teclado') + '"' + (busy ? ' disabled' : '') + '></textarea>'
+    + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá algo más' : 'Escribí o dictá con el micrófono del teclado') + '"' + (busy ? ' disabled' : '') + '></textarea>'
     + (c.phase === 'thinking' ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar"' + (busy ? ' disabled' : '') + '>' + svg('send', 22) + '</button>') + '</div>'
     + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
 }
-function buildPrompt(texto) {
+function buildPrompt() {
   const p = paciente(); const c = S.chat;
   const ev = eventosPac().slice(-15).map((e) => ({ id: e.id, tipo: e.tipo, titulo: tituloEvento(e), medico: nomMedico(byId('medicos', e.medico_id)), fecha: fechaDe(e.fecha_hora), estado: e.estado, motivo: e.motivo || null }));
   const meds = delPac('paciente_medicos').map((pm) => nomMedico(byId('medicos', pm.medico_id))).filter(Boolean);
   const trats = delPac('tratamientos').filter((t) => t.activo).map((t) => [t.medicamento, t.dosis].filter(Boolean).join(' '));
-  return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan.\n'
+  const conv = c.hist.map((m) => (m.de === 'usuario' ? quien() : 'Nosune') + ': ' + m.texto).join('\n');
+  return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan. Conversás para cargar la información sin formularios: escuchás, armás lo que hay que guardar y preguntás de a una cosa por vez lo que falta, como lo haría una persona atenta.\n'
     + 'Hoy es ' + hoy() + ' (' + fechaLarga(hoy()) + ').\n'
-    + 'La paciente o el paciente es ' + nombrePac(p) + '.\n'
-    + 'Quien escribe se llama ' + quien() + '. Personas que ayudan (posibles responsables): ' + (colabs().map((x) => x.nombre).join(', ') || 'ninguna cargada') + '.\n'
+    + 'Paciente: ' + nombrePac(p) + (esMiPerfil(p) ? ' (es quien escribe)' : '') + '.\n'
+    + 'Quien escribe: ' + quien() + '. Personas que ayudan (posibles responsables o acompañantes): ' + (colabs().map((x) => x.nombre).join(', ') || 'ninguna cargada') + '.\n'
     + 'Médicos que ya tiene: ' + (meds.join(', ') || 'ninguno') + '.\n'
     + 'Remedios que toma hoy: ' + (trats.join(', ') || 'ninguno cargado') + '.\n'
     + 'Turnos cargados: ' + JSON.stringify(ev) + '\n'
-    + (c.eventoId ? 'Este mensaje cuenta cómo le fue en el turno con id "' + c.eventoId + '": usá ese id en "eventoAsociadoId" y poné un item "consulta".\n' : 'Si el mensaje cuenta cómo le fue en un turno ya cargado, poné su id en "eventoAsociadoId" y un item "consulta".\n')
-    + '\nMensaje (escrito o dictado, puede tener errores de dictado):\n"""\n' + texto.slice(0, 6000) + '\n"""\n\n'
-    + 'Extraé todo lo que haya para guardar. Respondé SOLO con un objeto JSON con esta forma:\n'
-    + '{"respuesta":"1 o 2 frases cortas para quien escribe, confirmando lo que entendiste",\n"eventoAsociadoId":"id o null",\n"items":[\n'
+    + (c.eventoId ? 'La conversación es sobre cómo le fue en el turno con id "' + c.eventoId + '": usá ese id en "eventoAsociadoId" y armá un item "consulta".\n' : '')
+    + '\nConversación hasta ahora (puede tener errores de dictado):\n---\n' + conv.slice(-8000) + '\n---\n\n'
+    + 'Lo que ya armaste para guardar (borrador): ' + JSON.stringify(c.result ? c.result.items : []) + '\n\n'
+    + 'Respondé SOLO con un objeto JSON con esta forma:\n'
+    + '{"respuesta":"un mensaje corto: si hace falta, confirmá en pocas palabras lo que entendiste de lo último, y terminá con la próxima pregunta",\n"eventoAsociadoId":"id o null",\n"items":[ la lista COMPLETA y actualizada de lo que hay que guardar, con estas formas:\n'
     + ' {"tipo":"consulta","especialidad":"","medico":"","institucion":"","fecha":"YYYY-MM-DD","que_dijeron":"qué dijo el médico, en 2 o 3 frases","acompanante":"nombre o null"},\n'
     + ' {"tipo":"turno","tipoEvento":"consulta|estudio|sesion|otro","especialidad":"especialidad, o el nombre del estudio","medico":"","institucion":"","fecha":"YYYY-MM-DD","hora":"HH:MM o null","motivo":"","indicaciones":"lo que hay que hacer antes, ej. ir en ayunas","acompanante":"nombre o null"},\n'
     + ' {"tipo":"sacar_turno","especialidad":"","medico":"nombre o null","motivo":"","responsable":"nombre o null"},\n'
@@ -938,73 +941,73 @@ function buildPrompt(texto) {
     + ' {"tipo":"gasto","concepto":"","monto":0,"categoria":"remedios|consultas|estudios|cuidado|traslados|otro","lugar":"","pagadoPor":"nombre o null","fecha":"YYYY-MM-DD"},\n'
     + ' {"tipo":"actualizar_turno","eventoId":"id de un turno de la lista","motivo":"por qué va, o null","indicaciones":"o null","acompanante":"nombre o null"},\n'
     + ' {"tipo":"nota","texto":"cómo está la persona, en tercera persona: síntomas, sueño, comida, ánimo"}\n'
-    + '],\n"preguntas":[{"item":0,"campo":"nombre exacto de un campo de ese item","pregunta":"pregunta corta","opciones":["opción 1","opción 2"],"valores":["solo si la respuesta es un id: el id de cada opción, en el mismo orden"]}]}\n\n'
-    + 'Reglas:\n- Incluí solo los items que el mensaje justifica; no inventes datos.\n'
+    + '],\n"pregunta":{"opciones":["opción corta 1","opción corta 2"],"valores":["solo si la respuesta es un id: el id de cada opción, en el mismo orden"]} o null,\n"listo":true o false}\n\n'
+    + 'Cómo conversar:\n'
+    + '- Una sola pregunta por mensaje, corta y concreta. Ofrecé 2 a 4 opciones cortas para tocar (incluí "No" en las de sí o no; para personas, los nombres de quienes ayudan). La persona también puede escribir o dictar otra cosa.\n'
+    + '- Primero completá los datos que pediría el formulario a mano del tema principal, salteando los que ya sabés:\n'
+    + '  · turno o consulta: especialidad, médico, institución, fecha (y hora si es un turno a futuro), quién acompaña o acompañó, y qué dijo el médico si ya fue.\n'
+    + '  · remedio: nombre, dosis, horarios, hasta cuándo, quién se lo da y si hay que comprarlo.\n'
+    + '  · tarea: qué, cada cuánto, a qué hora y a quién le toca. · gasto: cuánto, en qué y quién pagó.\n'
+    + '- Si contó cómo le fue en una consulta, después preguntá por lo que suele salir de una consulta, de a uno y salteando lo que ya contó: 1) si le dio o le cambió algún remedio; 2) si pidió algún estudio; 3) si indicó otro turno, un control o una derivación; 4) si indicó ejercicios, una dieta u otros cuidados; 5) si hubo algún gasto. Si responde que sí, completá ese item con sus datos antes de pasar al siguiente tema.\n'
+    + '- Si la persona dice que no sabe, que después o que no, no insistas y pasá a lo siguiente.\n'
+    + '- Cuando ya no quede nada importante por preguntar, poné "listo": true, "pregunta": null y en "respuesta" decí que revise lo que vas a guardar. No hagas más de 12 preguntas en total.\n'
+    + '- Si el mensaje no trae nada para guardar, preguntá qué pasó.\n'
+    + 'Reglas de los datos:\n- Incluí solo lo que la conversación justifica; no inventes. Mantené en la lista los items anteriores salvo que la persona los corrija.\n'
     + '- Un remedio nuevo o un cambio de dosis es un item "tratamiento" (con "comprar": true si hay que comprarlo). No lo repitas como "tarea" ni como "compra".\n'
     + '- Un turno con fecha es "turno". Un turno que todavía hay que pedir es "sacar_turno". Un estudio que pidió el médico es "estudio".\n'
-    + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. Si no se puede saber, null.\n'
-    + '- "dias" son números del 0 (domingo) al 6 (sábado). Un tratamiento "por un mes" lleva "hasta".\n'
-    + '- Un médico nuevo que no está en la lista va como item "medico".\n'
-    + '- Si el mensaje habla de un turno que ya está en la lista (por ejemplo \"por eso saqué turno\"), NO crees otro: usá \"actualizar_turno\" con su id y completá el motivo con lo que cuenta. Si hay más de un turno posible, preguntá con campo \"eventoId\", una opción por turno (título y fecha) y en \"valores\" sus ids.\n'
-    + '- \"nota\" es solo para cómo está la persona. No metas ahí turnos, estudios ni tareas.\n'
-    + '- Una pregunta solo completa un dato que falta de un item (responsable, hora, fecha, nombre de un remedio, eventoId, etc.). Nunca preguntes para confirmar algo que ya sabés y nunca uses \"texto\" ni \"que_dijeron\" como campo.\n'
-    + '- Preguntas: como máximo 4, solo de datos importantes que faltan (nombre de un remedio, horario, quién se encarga, fecha de un turno). Cada una con 2 a 4 opciones cortas. Para quién se encarga, ofrecé los nombres de las personas que ayudan y "Nadie todavía". "item" es el índice en "items".\n'
-    + '- Escribí en español rioplatense, con voseo, frases cortas y simples.';
+    + '- Si se habla de un turno que ya está en la lista, NO crees otro: usá "actualizar_turno" con su id. Si hay más de uno posible, preguntá cuál, con una opción por turno y sus ids en "valores".\n'
+    + '- "nota" es solo para cómo está la persona (síntomas, ánimo, sueño). No cambies su texto salvo que la persona lo corrija.\n'
+    + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. "dias" van del 0 (domingo) al 6 (sábado).\n'
+    + '- Un médico nuevo que no está en la lista va también como item "medico".\n'
+    + '- Escribí en español rioplatense, con voseo, frases cortas y simples, con calidez y sin vueltas.';
 }
-async function enviar(texto) {
+const MAX_PREGUNTAS = 12;
+async function enviar(texto, valor) {
   texto = String(texto || '').trim(); if (!texto) return;
   const c = S.chat;
-  if (c.phase === 'asking') { responder(texto, true); return; }
-  if (c.phase === 'review' || c.phase === 'thinking' || c.phase === 'saving') return;
+  if (c.phase === 'thinking' || c.phase === 'saving') return;
   if (c.phase === 'done') { newChat(null); return enviar(texto); }
   c.msgs.push({ who: 'me', text: texto });
-  if (!S.sample) { c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "Cargar a mano".' }); c.phase = 'error'; clearInput(); render(); return; }
-  c.phase = 'thinking'; c.texto = texto; clearInput(); render(); scrollEnd();
+  c.hist.push({ de: 'usuario', texto: texto + (valor ? ' [id: ' + valor + ']' : '') });
+  c.texto = c.hist.filter((m) => m.de === 'usuario').map((m) => m.texto).join('\n');
+  if (!S.sample) { c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "A mano".' }); c.phase = 'error'; clearInput(); render(); return; }
+  c.phase = 'thinking'; clearInput(); render(); scrollEnd();
   const ctl = new AbortController(); c.ctl = ctl;
   try {
-    const r = await S.sample.json(buildPrompt(texto), { signal: ctl.signal, cache: false });
+    const r = await S.sample.json(buildPrompt(), { signal: ctl.signal, cache: false });
     if (S.chat !== c) return;
     const items = (Array.isArray(r && r.items) ? r.items : []).filter((it) => it && ITEM_TIPOS.includes(it.tipo));
-    const preguntas = (Array.isArray(r && r.preguntas) ? r.preguntas : []).filter((q) => q && Number.isInteger(q.item) && items[q.item] && CAMPOS_PREGUNTA.includes(q.campo) && q.pregunta).slice(0, 4);
-    const evId = c.eventoId || (r && typeof r.eventoAsociadoId === 'string' && byId('eventos', r.eventoAsociadoId) ? r.eventoAsociadoId : null);
-    c.result = { items, preguntas, eventoAsociadoId: evId, respuesta: String((r && r.respuesta) || '') };
-    if (!items.length) { c.msgs.push({ who: 'bot', text: (c.result.respuesta ? c.result.respuesta + '\n\n' : '') + 'No encontré nada para guardar. ¿Me contás un poco más?' }); c.phase = 'idle'; render(); scrollEnd(); return; }
-    c.msgs.push({ who: 'found', text: c.result.respuesta || 'Entendí esto:', items });
-    c.qi = 0;
-    if (preguntas.length) { c.msgs.push({ who: 'bot', text: (preguntas.length === 1 ? 'Me falta un dato.' : 'Me faltan ' + preguntas.length + ' datos.') + ' ' + preguntas[0].pregunta }); c.phase = 'asking'; }
-    else toReview();
+    const evId = c.eventoId || (r && typeof r.eventoAsociadoId === 'string' && byId('eventos', r.eventoAsociadoId) ? r.eventoAsociadoId : (c.result && c.result.eventoAsociadoId) || null);
+    c.result = { items, eventoAsociadoId: evId };
+    const resp = String((r && r.respuesta) || '').trim();
+    const q = r && r.pregunta && Array.isArray(r.pregunta.opciones) ? r.pregunta : null;
+    c.nPreg = (c.nPreg || 0) + 1;
+    if (resp) { c.msgs.push({ who: 'bot', text: resp }); c.hist.push({ de: 'nosune', texto: resp }); }
+    if (!items.length && !(r && r.listo)) { c.pregunta = q; c.phase = 'asking'; }
+    else if ((r && r.listo) || c.nPreg > MAX_PREGUNTAS) toReview();
+    else { c.pregunta = q; c.phase = 'asking'; }
   } catch (e) {
     if (S.chat !== c) return;
     const code = e && e.code;
-    if (code === 'cancelled') { c.msgs.push({ who: 'bot', text: 'Listo, lo dejé ahí.' }); c.phase = 'idle'; }
+    if (code === 'cancelled') { c.msgs.push({ who: 'bot', text: 'Listo, lo dejé ahí.' }); c.phase = c.result ? 'asking' : 'idle'; }
     else if (['not_granted', 'sampling_disabled', 'capability_disabled', 'capability_removed', 'not_declared'].includes(code)) { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Podés cargarlo a mano.' }); c.phase = 'error'; }
-    else if (code === 'rate_limited') { c.msgs.push({ who: 'bot', text: 'Estoy con muchos pedidos. Probá de nuevo en un rato.' }); c.phase = 'error'; }
-    else { c.msgs.push({ who: 'bot', text: 'No pude entender bien el mensaje. Probá de nuevo o cargalo a mano.' }); c.phase = 'error'; }
+    else if (code === 'rate_limited') { c.msgs.push({ who: 'bot', text: 'Estoy con muchos pedidos. Probá de nuevo en un rato.' }); c.phase = c.result ? 'asking' : 'error'; }
+    else { c.msgs.push({ who: 'bot', text: 'No pude entender bien. ¿Me lo contás de nuevo con otras palabras?' }); c.phase = c.result ? 'asking' : 'error'; }
   }
   render(); scrollEnd();
 }
-const CAMPOS_PREGUNTA = ['responsable', 'acompanante', 'pagadoPor', 'responsableCompra', 'hora', 'horas', 'fecha', 'hasta', 'cadaDias', 'diaMes', 'dias', 'frecuencia', 'medicamento', 'dosis', 'nombre', 'titulo', 'especialidad', 'medico', 'institucion', 'monto', 'concepto', 'categoria', 'lugar', 'motivo', 'indicaciones', 'tipoEvento', 'tipoTarea', 'tipoCondicion', 'eventoId'];
-function responder(valor, libre) {
-  const c = S.chat; const q = c.result.preguntas[c.qi]; const it = c.result.items[q.item];
-  if (valor === 'later') { c.msgs.push({ who: 'me', text: 'Más tarde' }); q.respuesta = null; c.pendientes = (c.pendientes || []).concat(q.pregunta); }
-  else {
-    const idx = Number(valor); let v = libre ? valor : (q.opciones || [])[idx];
-    c.msgs.push({ who: 'me', text: String(v) }); q.respuesta = String(v);
-    if (!libre && Array.isArray(q.valores) && q.valores[idx] != null) v = q.valores[idx];
-    // Una respuesta solo completa un dato que falta: nunca pisa un texto ya armado (la nota, lo que dijo el médico).
-    if (!CAMPOS_PREGUNTA.includes(q.campo) || (q.campo === 'eventoId' && !byId('eventos', v))) { c.qi++; if (c.qi < c.result.preguntas.length) c.msgs.push({ who: 'bot', text: c.result.preguntas[c.qi].pregunta }); else toReview(); clearInput(); render(); scrollEnd(); return; }
-    if (['responsable', 'acompanante', 'pagadoPor', 'responsableCompra'].includes(q.campo)) v = /nadie/i.test(v) ? null : v;
-    if (['cadaDias', 'diaMes', 'monto'].includes(q.campo)) { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); v = Number.isFinite(n) ? n : it[q.campo]; }
-    if (q.campo === 'hora') { const m = String(v).match(/(\d{1,2})(?::(\d{2}))?/); v = m ? z2(Math.min(23, +m[1])) + ':' + (m[2] || '00') : v; }
-    if (q.campo === 'horas') { const ms = [...String(v).matchAll(/(\d{1,2})(?::(\d{2}))?/g)]; v = ms.length ? ms.map((m) => z2(Math.min(23, +m[1])) + ':' + (m[2] || '00')) : it.horas; }
-    it[q.campo] = v;
-  }
-  c.qi++;
-  if (c.qi < c.result.preguntas.length) c.msgs.push({ who: 'bot', text: c.result.preguntas[c.qi].pregunta });
-  else toReview();
-  clearInput(); render(); scrollEnd();
+const CAMPOS_PREGUNTA = [];
+function responder(valor) {
+  const c = S.chat; const q = c.pregunta || {};
+  const i = Number(valor); const txt = (q.opciones || [])[i]; if (txt == null) return;
+  const v = Array.isArray(q.valores) && q.valores[i] != null && byId('eventos', q.valores[i]) ? q.valores[i] : null;
+  c.pregunta = null; enviar(String(txt), v);
 }
-function toReview() { const c = S.chat; c.phase = 'review'; c.msgs.push({ who: 'found', text: 'Esto voy a guardar:', items: c.result.items }); }
+function toReview() {
+  const c = S.chat; c.phase = 'review'; c.pregunta = null;
+  if (!c.result || !c.result.items.length) { c.phase = 'asking'; c.msgs.push({ who: 'bot', text: 'Todavía no tengo nada para guardar. ¿Qué pasó?' }); return; }
+  c.msgs.push({ who: 'found', text: 'Esto voy a guardar:', items: c.result.items });
+}
 const horaOk = (h) => (/^\d{1,2}:\d{2}$/.test(String(h || '')) ? z2(+String(h).split(':')[0]) + ':' + String(h).split(':')[1] : null);
 async function guardarItem(it, ctx) {
   const p = paciente(); const f = hoy(); const P = { paciente_id: p.id };
@@ -1094,7 +1097,7 @@ async function guardarItem(it, ctx) {
 async function guardarTodo() {
   const c = S.chat; c.phase = 'saving'; render();
   const evId = c.result.eventoAsociadoId || null;
-  const cargaId = await nuevaCarga(evId ? 'relato_turno' : 'novedad', 'texto', c.texto, { evento_id: evId, preguntas: c.result.preguntas.map((q) => ({ pregunta: q.pregunta, respuesta: q.respuesta ?? null })) });
+  const cargaId = await nuevaCarga(evId ? 'relato_turno' : 'novedad', 'texto', c.texto, { evento_id: evId, preguntas: c.hist });
   if (!cargaId) { c.phase = 'review'; c.msgs.push({ who: 'bot', text: 'No pude guardar. Probá de nuevo.' }); render(); return; }
   const ctx = { cargaId, eventoId: evId, medicoId: null };
   const orden = c.result.items.slice().sort((a, b) => (a.tipo === 'consulta' ? -1 : 0) - (b.tipo === 'consulta' ? -1 : 0));
@@ -1502,7 +1505,9 @@ document.addEventListener('click', async (ev) => {
     case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
     case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
     case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;
-    case 'resp': responder(v, false); break;
+    case 'resp': responder(v); break;
+    case 'aRevisar': toReview(); render(); scrollEnd(); break;
+    case 'corregir': { const c = S.chat; c.phase = 'asking'; c.pregunta = null; c.msgs.push({ who: 'bot', text: 'Decime qué querés corregir o agregar.' }); c.hist.push({ de: 'nosune', texto: 'Decime qué querés corregir o agregar.' }); render(); scrollEnd(); break; }
     case 'guardarTodo': await guardarTodo(); break;
     case 'guardarAcomp': await upd('eventos', id, { acompanante_colaborador_id: val('evAcomp') || null }); toast('Guardado.'); break;
     case 'cancelarEvento': await upd('eventos', id, { estado: 'cancelado' }); S.sheet = null; S.confirm = null; toast('Turno cancelado.'); render(); break;
@@ -1645,7 +1650,7 @@ function ajustarTeclado() {
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', ajustarTeclado); window.visualViewport.addEventListener('scroll', ajustarTeclado); }
 document.addEventListener('focusin', (ev) => { if (ev.target.matches && ev.target.matches('input, textarea') && !enComposer(ev.target)) setTimeout(() => { ajustarTeclado(); try { ev.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 300); });
 document.addEventListener('focusout', () => setTimeout(ajustarTeclado, 300));
-const enComposer = (el) => !!(el && el.closest && el.closest('#composer'));
+const enComposer = (el) => !!(el && el.id === 'chatInput');
 document.addEventListener('focusin', (ev) => { if (enComposer(ev.target)) { document.body.classList.add('escribiendo'); scrollEnd(); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (!enComposer(document.activeElement)) document.body.classList.remove('escribiendo'); }, 150));
 

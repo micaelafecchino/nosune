@@ -186,7 +186,15 @@ textarea { resize: none; }
 .days button { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0; }
 .days button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 30; background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; width: max-content; max-width: calc(100vw - 32px); box-shadow: var(--shadow); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: #1F7A55; color: #FFFFFF; padding: 13px 18px; border-radius: 14px; font-weight: 600; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; align-items: center; gap: 10px; animation: sube .2s ease-out; }
+.toast.err { background: #B42318; }
+body.hoja .toast, body.kb .toast { bottom: calc(92px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+body.onb .toast { bottom: calc(150px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+@keyframes sube { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* con el teclado abierto: la app se achica hasta el teclado y el botón principal queda a la vista */
+#shell, .sheet { bottom: var(--kb, 0px); }
+body.kb nav.tabs { display: none; }
+.sheet .wrap > .btn:last-child { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
 .thinking { display: inline-flex; gap: 5px; }
 .thinking i { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); animation: blink 1.2s infinite; }
 .thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
@@ -356,15 +364,37 @@ async function asegurar(col, nombre, extra) {
 }
 const asegurarInst = (n, extra) => asegurar('instituciones', n, { fuente: 'usuario', estado_verificacion: 'sin_verificar', ...(extra || {}) });
 function partirNombre(n) { const w = String(n || '').trim().split(/\s+/); return w.length < 2 ? { nombre: w[0] || '', apellido: null } : { nombre: w.slice(0, -1).join(' '), apellido: w[w.length - 1] }; }
+// Médicos que este usuario puede usar del catálogo compartido: los verificados por el equipo
+// y los que ya están en la lista de alguno de sus pacientes (los sin verificar no se muestran a otras familias).
+function medicosVisibles() {
+  const mios = new Set(misPacientes().map((x) => x.id));
+  const deMisPac = new Set(S.data.paciente_medicos.filter((pm) => mios.has(pm.paciente_id)).map((pm) => pm.medico_id));
+  return S.data.medicos.filter((m) => m.estado_verificacion === 'verificado' || deMisPac.has(m.id));
+}
+const dirInst = (id) => (byId('instituciones', id) || {}).direccion || null;
+function infoMedico(m) {
+  const mios = new Set(misPacientes().map((x) => x.id));
+  const pms = S.data.paciente_medicos.filter((pm) => pm.medico_id === m.id);
+  const pm = pms.find((x) => mios.has(x.paciente_id)) || pms[0] || {};
+  return { especialidad: nomEsp(pm.especialidad_id) || '', institucion: nomInst(pm.institucion_id) || '', direccion: dirInst(pm.institucion_id) || '', telefono: m.telefono_institucional || '' };
+}
+const listaMedicos = () => '<datalist id="dlMed">' + medicosVisibles().map((m) => '<option value="' + esc(nomMedico(m)) + '">').join('') + '</datalist>';
+const listaInst = () => '<datalist id="dlInst">' + S.data.instituciones.filter((i) => i.estado_verificacion === 'verificado' || S.data.paciente_medicos.some((pm) => pm.institucion_id === i.id && misPacientes().some((x) => x.id === pm.paciente_id)) || S.data.eventos.some((e) => e.institucion_id === i.id && misPacientes().some((x) => x.id === e.paciente_id))).map((i) => '<option value="' + esc(i.nombre) + '">').join('') + '</datalist>';
+async function asegurarInstDir(nombre, direccion) {
+  const id = await asegurarInst(nombre, { direccion: direccion || null }); if (!id) return null;
+  const i = byId('instituciones', id); if (i && direccion && i.direccion !== direccion) await upd('instituciones', id, { direccion });
+  return id;
+}
 async function asegurarMedico(nombreCompleto, o = {}) {
   const n = String(nombreCompleto || '').trim(); if (!n) return null;
   const ex = S.data.medicos.find((x) => norm(nomMedico(x)) === norm(n));
+  if (ex && o.telefono && ex.telefono_institucional !== o.telefono) await upd('medicos', ex.id, { telefono_institucional: o.telefono });
   const mid = ex ? ex.id : await once('medicos|' + norm(n), () => add('medicos', { ...partirNombre(n), telefono_institucional: o.telefono || null, email: null, matricula_nacional: null, fuente: 'usuario', estado_verificacion: 'sin_verificar', ...(o.extra || {}) }).then((r) => (r ? r.id : null)));
   if (!mid) return null;
   const p = paciente();
   if (!S.data.paciente_medicos.some((x) => x.paciente_id === p.id && x.medico_id === mid)) {
     const espId = o.especialidad_id || await asegurar('especialidades', o.especialidad);
-    const instId = o.institucion_id || await asegurarInst(o.institucion);
+    const instId = o.institucion_id || await asegurarInstDir(o.institucion, o.direccion);
     await once('pm|' + p.id + '|' + mid, () => add('paciente_medicos', { paciente_id: p.id, medico_id: mid, especialidad_id: espId, institucion_id: instId, es_cabecera: !!o.cabecera, nota: o.nota || null, ...(o.extra || {}) }));
   }
   return mid;
@@ -500,9 +530,11 @@ function keepForm(fn) {
   const act = document.activeElement; const actId = act && act.id;
   let sel = null; try { if (act && 'selectionStart' in act && act.selectionStart != null) sel = [act.selectionStart, act.selectionEnd]; } catch (e) {}
   const vals = {};
-  document.querySelectorAll('input[id], textarea[id], select[id]').forEach((el) => { vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value; });
+  // Se guarda lo que la persona tocó (data-fresh distinto de "1") y se repone después de redibujar,
+  // así un redibujo en segundo plano (por ejemplo, la copia a la planilla) nunca vacía un formulario.
+  document.querySelectorAll('input[id], textarea[id], select[id]').forEach((el) => { if (el.dataset.fresh === '1') return; vals[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value; });
   fn();
-  Object.entries(vals).forEach(([id, v]) => { const el = document.getElementById(id); if (!el || el.dataset.fresh === '1') return; if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v; });
+  Object.entries(vals).forEach(([id, v]) => { const el = document.getElementById(id); if (!el) return; if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v; el.dataset.fresh = ''; });
   if (actId) { const el = document.getElementById(actId); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
 }
 function render() {
@@ -512,15 +544,16 @@ function render() {
     document.getElementById('tabs').innerHTML = renderTabs();
     const onb = enOnboarding(); document.body.classList.toggle('onb', onb);
     document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && paciente() && quien() ? renderComposer() : '';
-    if (!S.sheet) S.stack = [];
+    if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
   });
 }
 // El contenido scrollea dentro de <main> (o de la hoja abierta), nunca la ventana.
 function toTop() { const m = document.getElementById('app'); if (m) m.scrollTop = 0; const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0; }
+const ES_ERROR = /^(Escribí|Elegí|No se pudo|No hay|Para seguir|Ya hay|La base|Primero|Tu cuenta|La fecha|Ese médico ya)|ya está\.$/;
 function toast(msg) {
-  const el = document.getElementById('toast');
-  el.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+  const el = document.getElementById('toast'); const err = ES_ERROR.test(String(msg));
+  el.innerHTML = '<div class="toast' + (err ? ' err' : '') + '">' + svg(err ? 'alert' : 'tick', 20, 2.6) + '<span>' + esc(msg) + '</span></div>';
   clearTimeout(S.toastT); S.toastT = setTimeout(() => { el.innerHTML = ''; }, 3200);
 }
 function renderTop() {
@@ -703,7 +736,7 @@ function renderTurnos() {
       const m = byId('medicos', pm.medico_id) || {};
       return '<button class="card" style="text-align:left;cursor:pointer" data-a="sheet" data-v="medico" data-id="' + esc(pm.id) + '">'
         + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '')
-        + '<span class="big">' + esc(nomMedico(m) || 'Médico') + '</span><span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ')) + '</span>'
+        + '<span class="big">' + esc(nomMedico(m) || 'Médico') + '</span><span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ')) + '</span>' + (dirInst(pm.institucion_id) ? '<span class="sub">' + esc(dirInst(pm.institucion_id)) + '</span>' : '')
         + '<span class="sub">' + (m.telefono_institucional ? 'Teléfono: ' + esc(m.telefono_institucional) : 'Sin teléfono cargado') + '</span></button>';
     }).join('') : '<p class="empty">Todavía no hay médicos. Se agregan solos cuando contás una consulta, o a mano.</p>';
     return h + '<button class="dashed" data-a="sheet" data-v="medicoNuevo">+ Agregar un médico</button>';
@@ -1022,7 +1055,7 @@ function scrollEnd() { requestAnimationFrame(() => { const m = document.getEleme
 const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (String(cur ?? '') === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>';
 const colabSelect = (id, cur, vacio) => '<select id="' + id + '">' + opt('', vacio || 'Nadie todavía', cur || '') + colabs().map((c) => opt(c.id, c.nombre, cur)).join('') + '</select>';
 const sel = (id, obj, cur) => '<select id="' + id + '">' + Object.entries(obj).map(([k, l]) => opt(k, l, cur)).join('') + '</select>';
-const inp = (id, label, value, type, ph) => '<label class="f">' + label + '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value || '') + '" data-fresh="1"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></label>';
+const inp = (id, label, value, type, ph, list) => '<label class="f">' + label + '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value || '') + '" data-fresh="1"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + '></label>';
 function sheetHead(title) { return '<div class="appbar"><button class="iconbtn" data-a="volver" aria-label="Volver">' + svg('back', 22, 2.4) + '</button><span class="t">' + esc(title) + '</span></div>'; }
 const fila = (k, v) => '<div><span class="sub">' + esc(k) + '</span><div style="font-weight:600">' + v + '</div></div>';
 
@@ -1086,7 +1119,7 @@ function sheetTurno(s) {
   return sheetHead(t ? 'Cargar el turno' : 'Cargar un turno')
     + (t ? '<span class="sub">Para: ' + esc(t.titulo) + '. Al guardarlo, esa tarea queda hecha.</span>' : '')
     + '<label class="f">¿Qué es?' + sel('tTipo', { consulta: 'Una consulta', estudio: 'Un estudio', sesion: 'Una sesión (kinesio, quimio…)', otro: 'Otra cosa' }, est ? 'estudio' : 'consulta') + '</label>'
-    + inp('tEsp', 'Especialidad o estudio', esp, 'text', 'Ej.: Cardiología') + inp('tMed', 'Médico (opcional)', med) + inp('tInst', 'Lugar (opcional)', '')
+    + inp('tEsp', 'Especialidad o estudio', esp, 'text', 'Ej.: Cardiología') + inp('tMed', 'Médico (opcional)', med, 'text', 'Ej.: Dra. Paula Ríos', 'dlMed') + inp('tInst', 'Institución (opcional)', '', 'text', 'Ej.: Sanatorio Otamendi', 'dlInst') + inp('tDir', 'Dirección (opcional)', '') + listaMedicos() + listaInst()
     + '<div class="row"><label class="f grow">Fecha<input type="date" id="tFecha" data-fresh="1"></label><label class="f grow">Hora<input type="time" id="tHora" data-fresh="1"></label></div>'
     + (t ? '' : '<span class="hint">Si todavía no tiene fecha, dejala vacía: queda en "Falta pedir".</span>')
     + inp('tMot', 'Motivo (opcional)', t ? t.descripcion : '', 'text', 'Ej.: por el dolor de rodilla') + inp('tInd', 'Qué hacer antes (opcional)', '', 'text', 'Ej.: ir en ayunas')
@@ -1103,7 +1136,7 @@ function sheetTarea() {
     + (fr === 'mensual' ? '<label class="f">Día del mes<input type="number" id="taDiaMes" min="1" max="31" value="1"></label>' : '')
     + (fr === 'una_vez' ? '<label class="f">Fecha<input type="date" id="taFecha" value="' + hoy() + '"></label>' : '')
     + '<div class="row"><label class="f grow">Hora<input type="time" id="taHora"></label>' + (fr !== 'una_vez' ? '<label class="f grow">Otra hora (opcional)<input type="time" id="taHora2"></label>' : '') + '</div>'
-    + (fr !== 'una_vez' ? '<label class="f">Hasta (opcional)<input type="date" id="taHasta"></label>' : '')
+    + (fr !== 'una_vez' ? '<span class="sub" style="font-weight:600">¿Hasta cuándo?</span>' + choices('taFin', { no: 'Sigue siempre', si: 'Hasta una fecha' }, S.onb.fin || 'no') + (S.onb.fin === 'si' ? '<label class="f">Último día<input type="date" id="taHasta" min="' + addDays(hoy(), 1) + '"></label>' : '') : '')
     + '<label class="f">¿A quién le toca?' + colabSelect('taResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
 }
 function renderSheet() {
@@ -1136,14 +1169,15 @@ function renderSheet() {
       + '<label class="f">Tipo de gasto' + sel('gaCat', CATEGORIAS, 'remedios') + '</label>' + inp('gaLugar', 'Dónde (opcional)', '', 'text', 'Ej.: Farmacia')
       + '<label class="f">¿Quién pagó?' + colabSelect('gaPor', yo() ? yo().id : '', 'No sé') + '</label><label class="f">Fecha<input type="date" id="gaFecha" value="' + hoy() + '"></label><button class="btn" data-a="guardarGasto">Guardar</button>';
   } else if (s.v === 'medicoNuevo') {
-    h += sheetHead('Agregar un médico') + inp('meNom', 'Nombre', '', 'text', 'Ej.: Dra. Paula Ríos') + inp('meEsp', 'Especialidad', '') + inp('meInst', 'Dónde atiende', '') + inp('meTel', 'Teléfono de la secretaría', '', 'tel')
+    h += sheetHead('Agregar un médico') + inp('meNom', 'Nombre', '', 'text', 'Ej.: Dra. Paula Ríos', 'dlMed') + '<span class="hint">Si ya está en Nosune, elegilo de la lista y completamos el resto.</span>' + inp('meEsp', 'Especialidad', '') + inp('meInst', 'Institución', '', 'text', 'Ej.: Hospital Alemán', 'dlInst') + inp('meDir', 'Dirección', '', 'text', 'Ej.: Av. Pueyrredón 1640, piso 3') + inp('meTel', 'Teléfono de la secretaría', '', 'tel') + listaMedicos() + listaInst()
       + '<label class="f">Nota de la familia (opcional)<textarea id="meNota" rows="2" placeholder="Ej.: prefiere recibir los estudios por email"></textarea></label><label class="row" style="font-weight:600"><input type="checkbox" id="meCab" style="width:28px;height:28px"> Es su médico de cabecera</label><button class="btn" data-a="guardarMedico">Guardar</button>';
   } else if (s.v === 'medico') {
     const pm = byId('paciente_medicos', s.id); const m = pm ? byId('medicos', pm.medico_id) || {} : {};
-    h += sheetHead(nomMedico(m) || 'Médico') + (pm ? '<div class="card">' + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '') + '<span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ') || 'Sin especialidad ni lugar') + '</span>'
+    h += sheetHead(nomMedico(m) || 'Médico') + (pm ? '<div class="card">' + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '') + '<span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ') || 'Sin especialidad ni lugar') + '</span>' + (dirInst(pm.institucion_id) ? '<span class="sub">' + esc(dirInst(pm.institucion_id)) + '</span>' : '') + '<span class="tag' + (m.estado_verificacion === 'verificado' ? '' : ' warn') + '">' + (m.estado_verificacion === 'verificado' ? 'Verificado por Nosune: lo pueden usar otras familias' : 'Sin verificar: solo lo ve tu familia') + '</span>'
       + (m.telefono_institucional ? '<a class="btn" href="tel:' + esc(String(m.telefono_institucional).replace(/[^\d+]/g, '')) + '">' + svg('phone', 22) + 'Llamar a la secretaría</a>' : '<span class="sub">Sin teléfono cargado</span>') + '</div>'
       + '<label class="f">Nota de la familia<textarea id="pmNota" rows="3" data-fresh="1">' + esc(pm.nota || '') + '</textarea></label><span class="hint">Solo la ve la familia. Los datos del médico son compartidos con otras familias.</span><button class="btn ghost" data-a="guardarNotaMed" data-id="' + esc(pm.id) + '">Guardar la nota</button>'
-      + (pm.es_cabecera ? '' : '<button class="btn ghost" data-a="cabecera" data-id="' + esc(pm.id) + '">Es su médico de cabecera</button>') : '<p class="empty">Ya no está.</p>');
+      + (pm.es_cabecera ? '' : '<button class="btn ghost" data-a="cabecera" data-id="' + esc(pm.id) + '">Es su médico de cabecera</button>')
+      + (m.estado_verificacion === 'verificado' ? '' : '<div class="card soft"><span class="kicker">Solo para la prueba</span><span class="sub">En la app real lo verifica el equipo de Nosune con los registros públicos. Acá lo podés marcar a mano para probar que otra familia lo encuentre.</span><button class="btn ghost" data-a="verificarMedico" data-id="' + esc(m.id) + '">Marcar como verificado</button></div>') : '<p class="empty">Ya no está.</p>');
   } else if (s.v === 'manual') {
     h += sheetHead('Cargar a mano') + '<span class="sub">Si preferís no usar el chat.</span>'
       + [['turno', 'Un turno'], ['tarea', 'Una tarea o un remedio'], ['compra', 'Una compra que se repite'], ['gasto', 'Un gasto'], ['medicoNuevo', 'Un médico'], ['perfil', 'Alergias, coberturas o contactos']].map(([v, l]) => '<button class="btn ghost block" data-a="sheet" data-v="' + v + '">' + l + '</button>').join('');
@@ -1292,7 +1326,7 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
   const f = hoy(); const p = paciente();
   switch (a) {
-    case 'sheet': if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; S.onb.ttipo = 'dar_remedio'; } render(); toTop(); break;
+    case 'sheet': if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; S.onb.ttipo = 'dar_remedio'; S.onb.fin = 'no'; } render(); toTop(); break;
     case 'cerrar': case 'volver': S.sheet = S.stack.pop() || null; S.confirm = null; render(); toTop(); break;
     case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
     case 'soyUsuario': S.usuario = id; LS.set('usuario', id); S.paciente = ''; S.onb = {}; S.chat = null; S.sheet = null; render(); break;
@@ -1422,8 +1456,8 @@ document.addEventListener('click', async (ev) => {
       const tarea = S.sheet.tarea ? byId('tareas', S.sheet.tarea) : null; const fecha = val('tFecha');
       if (tarea && !fecha) { toast('Elegí la fecha del turno.'); break; }
       const cid = await nuevaCarga('manual', 'formulario', 'Turno cargado a mano');
-      const espId = tipo === 'estudio' ? null : await asegurar('especialidades', que); const instId = await asegurarInst(val('tInst'));
-      const medId = await asegurarMedico(val('tMed'), { especialidad_id: espId, institucion_id: instId });
+      const espId = tipo === 'estudio' ? null : await asegurar('especialidades', que); const instId = await asegurarInstDir(val('tInst'), val('tDir'));
+      const medId = await asegurarMedico(val('tMed'), { especialidad_id: espId, institucion_id: instId, telefono: null });
       if (!fecha) {
         let estId = null;
         if (tipo === 'estudio') { const e = await add('estudios', { paciente_id: p.id, nombre: que, estado: 'pedido', evento_pedido_id: null, medico_solicitante_id: null, fecha_realizado: null, carga_id: cid }); estId = e ? e.id : null; }
@@ -1444,14 +1478,17 @@ document.addEventListener('click', async (ev) => {
       const fr = val('taFreq') || 'diaria'; const t = val('taTit'); const tipo = val('taTipo') || 'otra';
       if (!t) { toast('Escribí qué hay que hacer.'); break; }
       if (fr === 'semanal' && !(S.onb.dias || []).length) { toast('Elegí al menos un día.'); break; }
+      const hasta = fr !== 'una_vez' && S.onb.fin === 'si' ? val('taHasta') : '';
+      if (S.onb.fin === 'si' && fr !== 'una_vez' && !hasta) { toast('Elegí el último día, o marcá "Sigue siempre".'); break; }
+      if (hasta && hasta <= f) { toast('La fecha de fin tiene que ser después de hoy.'); break; }
       const cid = await nuevaCarga('manual', 'formulario', 'Tarea cargada a mano');
       let trId = null;
-      if (tipo === 'dar_remedio') { const tr = await add('tratamientos', { paciente_id: p.id, tipo: 'medicacion', evento_id: null, medicamento: t, dosis: val('taDosis') || null, frecuencia: null, sesiones_total: null, motivo: null, fecha_inicio: f, fecha_fin: val('taHasta') || null, activo: true, reemplaza_tratamiento_id: null, carga_id: cid }); trId = tr ? tr.id : null; }
+      if (tipo === 'dar_remedio') { const tr = await add('tratamientos', { paciente_id: p.id, tipo: 'medicacion', evento_id: null, medicamento: t, dosis: val('taDosis') || null, frecuencia: null, sesiones_total: null, motivo: null, fecha_inicio: f, fecha_fin: hasta || null, activo: true, reemplaza_tratamiento_id: null, carga_id: cid }); trId = tr ? tr.id : null; }
       const horas = [val('taHora'), val('taHora2')].filter(Boolean);
       const base = { tipo, titulo: t + (tipo === 'dar_remedio' && val('taDosis') ? ' ' + val('taDosis') : ''), responsable_colaborador_id: val('taResp') || null, origen_carga_id: cid, origen_tratamiento_id: trId };
       const r = fr === 'una_vez'
         ? await crearTarea({ ...base, modo: 'unica', vence_at: fh(val('taFecha') || f, val('taHora')) })
-        : await crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, diaMes: parseInt(val('taDiaMes'), 10) || 1, horas }), recurrencia_desde: f, recurrencia_hasta: val('taHasta') || null });
+        : await crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, diaMes: parseInt(val('taDiaMes'), 10) || 1, horas }), recurrencia_desde: f, recurrencia_hasta: hasta || null });
       if (trId && r) await upd('tratamientos', trId, { frecuencia: freqTexto(byId('tareas', r.id) || { modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, horas }) }) });
       if (r) { S.sheet = null; toast('Tarea guardada.'); render(); }
       break;
@@ -1479,10 +1516,11 @@ document.addEventListener('click', async (ev) => {
       if (delPac('paciente_medicos').some((pm) => norm(nomMedico(byId('medicos', pm.medico_id))) === norm(n))) { toast('Ese médico ya está en la lista.'); break; }
       const cab = !!(document.getElementById('meCab') || {}).checked;
       if (cab) for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
-      const mid = await asegurarMedico(n, { especialidad: val('meEsp'), institucion: val('meInst'), telefono: val('meTel'), nota: val('meNota') || null, cabecera: cab });
+      const mid = await asegurarMedico(n, { especialidad: val('meEsp'), institucion: val('meInst'), direccion: val('meDir'), telefono: val('meTel'), nota: val('meNota') || null, cabecera: cab });
       if (mid) { S.sheet = null; S.turnosTab = 'medicos'; toast('Médico guardado.'); render(); }
       break;
     }
+    case 'verificarMedico': { await upd('medicos', id, { estado_verificacion: 'verificado', fuente: 'nosune' }); const pm = S.data.paciente_medicos.find((x) => x.medico_id === id); if (pm && pm.institucion_id) await upd('instituciones', pm.institucion_id, { estado_verificacion: 'verificado' }); toast('Listo: ahora otras familias lo pueden usar.'); break; }
     case 'guardarNotaMed': await upd('paciente_medicos', id, { nota: val('pmNota') || null }); toast('Nota guardada.'); break;
     case 'cabecera': {
       for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera && x.id !== id)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
@@ -1519,12 +1557,38 @@ document.addEventListener('click', async (ev) => {
     case 'syncAhora': await sincronizar(true); break;
   }
 });
+// Autocompletar: al elegir un médico o una institución conocidos se completan los demás campos (se pueden editar).
+function setCampo(id, v, soloVacio) { const el = document.getElementById(id); if (!el || !v || (soloVacio && el.value)) return; el.value = v; el.dataset.fresh = ''; }
+function autocompletar(el) {
+  if (el.id === 'meNom' || el.id === 'tMed') {
+    const m = medicosVisibles().find((x) => norm(nomMedico(x)) === norm(el.value)); if (!m) return;
+    const i = infoMedico(m);
+    if (el.id === 'meNom') { setCampo('meEsp', i.especialidad); setCampo('meInst', i.institucion); setCampo('meDir', i.direccion); setCampo('meTel', i.telefono); }
+    else { setCampo('tEsp', i.especialidad, true); setCampo('tInst', i.institucion); setCampo('tDir', i.direccion); }
+  }
+  if (el.id === 'meInst' || el.id === 'tInst') {
+    const ins = S.data.instituciones.find((x) => norm(x.nombre) === norm(el.value));
+    if (ins) setCampo(el.id === 'meInst' ? 'meDir' : 'tDir', ins.direccion, true);
+  }
+}
 document.addEventListener('change', (ev) => {
+  autocompletar(ev.target);
+  if (ev.target.name === 'taFin') { S.onb.fin = ev.target.value; render(); }
   if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); }
   if (ev.target.id === 'taTipo') { S.onb.ttipo = ev.target.value; render(); }
 });
 document.addEventListener('keydown', (ev) => { if (ev.target.id === 'chatInput' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(ev.target.value); } });
-document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; });
+document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; autocompletar(ev.target); });
+// Teclado del celular: la app se achica hasta el teclado (variable --kb), se esconde la barra
+// y el campo que se está completando queda a la vista junto con el botón principal.
+function ajustarTeclado() {
+  const vv = window.visualViewport; if (!vv) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb', kb > 80);
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', ajustarTeclado); window.visualViewport.addEventListener('scroll', ajustarTeclado); }
+document.addEventListener('focusin', (ev) => { if (ev.target.matches && ev.target.matches('input, textarea')) setTimeout(() => { ajustarTeclado(); try { ev.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 300); });
+document.addEventListener('focusout', () => setTimeout(ajustarTeclado, 300));
 
 const VIEWS = ['inicio', 'turnos', 'cargar', 'tareas', 'compras'];
 function route() { const h = location.hash.replace('#', ''); S.view = VIEWS.includes(h) ? h : 'inicio'; S.sheet = null; render(); toTop(); if (S.view === 'cargar') scrollEnd(); }

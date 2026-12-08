@@ -1,7 +1,7 @@
 <title>Nosune</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
 /* App mobile: un esqueleto fijo del alto de la pantalla. Arriba el encabezado, en el medio el contenido
    (lo único que scrollea, y solo hacia abajo) y abajo la barra de navegación. Nada scrollea de costado. */
@@ -9,27 +9,28 @@
   --bg: #F5F5F3; --surface: #FFFFFF; --surface-2: #EFEFEC; --ink: #1A1A24; --muted: #5F5F6B; --line: #E5E4E0;
   --blue: #2F6FE4; --blue-soft: #E6EEFC; --teal: #0E9580; --teal-soft: #DDF3EE; --amber: #D9731F; --amber-soft: #FDEEDD;
   --coral: #E14F3B; --coral-soft: #FDE8E4; --pink: #D2457A; --pink-soft: #FCE6EE; --violet-soft: #EEEBFF;
-  --accent: #4F3BD9; --accent-2: #7B5CF0; --accent-soft: #EEEBFF; --accent-ink: #3524B0; --on-accent: #FFFFFF;
+  --accent: #4A33C4; --accent-2: #4A33C4; --accent-soft: #EEEBFB; --accent-ink: #34229A; --on-accent: #FFFFFF;
   --warn-bg: #FFF4EC; --warn-line: #F7C6A5; --warn-ink: #9A3412; --danger-bg: #FDEDEB; --danger-line: #F2B8B0; --danger-ink: #A11D12;
   --ok-ink: #1F7A55; --ok-bg: #E8F7EF;
-  --shadow: 0 1px 2px rgba(23,20,43,0.04), 0 6px 20px rgba(23,20,43,0.06);
-  --shadow-lg: 0 10px 30px rgba(79,59,217,0.25);
-  --radius: 20px;
-  --font: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  --shadow: 0 1px 2px rgba(20,20,30,0.05);
+  --shadow-lg: 0 6px 18px rgba(20,20,30,0.12);
+  --radius: 16px;
+  --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --grad: var(--accent);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #121216; --surface: #1C1C22; --surface-2: #26262E; --ink: #F2F1F6; --muted: #B0AFBB; --line: #30303A;
   --blue: #7FA8FF; --blue-soft: #1D2A44; --teal: #4FD1B5; --teal-soft: #15332D; --amber: #FFB066; --amber-soft: #3A2A18; --coral: #FF8A78; --coral-soft: #3D1F1A; --pink: #FF8DB5; --pink-soft: #3A1C29; --violet-soft: #2A2452;
   --accent: #8E7BFF; --accent-2: #A58FFF; --accent-soft: #2A2452; --accent-ink: #D8D0FF; --on-accent: #120E2A;
   --warn-bg: #36231A; --warn-line: #7A4426; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
-  --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme: dark; } }
+  --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.35); color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #121216; --surface: #1C1C22; --surface-2: #26262E; --ink: #F2F1F6; --muted: #B0AFBB; --line: #30303A;
   --blue: #7FA8FF; --blue-soft: #1D2A44; --teal: #4FD1B5; --teal-soft: #15332D; --amber: #FFB066; --amber-soft: #3A2A18; --coral: #FF8A78; --coral-soft: #3D1F1A; --pink: #FF8DB5; --pink-soft: #3A1C29; --violet-soft: #2A2452;
   --accent: #8E7BFF; --accent-2: #A58FFF; --accent-soft: #2A2452; --accent-ink: #D8D0FF; --on-accent: #120E2A;
   --warn-bg: #36231A; --warn-line: #7A4426; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
-  --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme: dark; }
+  --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.35); color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; max-width: 100%; }
@@ -53,6 +54,8 @@ body[data-view="compras"] { --tema: var(--amber); --tema-soft: var(--amber-soft)
 .card.acc .bar > i { background: var(--c); }
 .tile .ico[class*="c-"], .onb-ico[class*="c-"] { background: var(--cs); color: var(--c); }
 .onb-ico[class*="c-"] { box-shadow: none; }
+.brand::after { content: ''; display: inline-block; width: .22em; height: .22em; border-radius: 999px; background: var(--coral); margin-left: .06em; }
+.onb-hero .h1 { font-size: 32px; }
 /* esqueleto */
 #shell { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
 .wrap { width: 100%; max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -77,17 +80,18 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 .chip-sm.danger { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-ink); }
 
 /* texto */
-.h1 { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
-.h2 { font-size: 19px; font-weight: 700; }
+.h1 { font-family: var(--display); font-size: 30px; font-weight: 600; line-height: 1.12; letter-spacing: -0.015em; font-variation-settings: 'opsz' 72; }
+.h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.005em; }
 .sub { color: var(--muted); font-size: 16px; }
-.kicker { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.big { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.kicker { font-size: 14px; font-weight: 600; color: var(--muted); }
+.big { font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: -0.005em; }
 .hint { font-size: 14px; color: var(--muted); }
 
 /* tarjetas */
 .card { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .card.warn { background: var(--warn-bg); border-color: var(--warn-line); box-shadow: none; }
-.card.hero { background: var(--grad); color: var(--on-accent); border: none; box-shadow: var(--shadow-lg); }
+.card.hero { background: var(--accent); color: var(--on-accent); border: none; box-shadow: none; }
+.card.hero .big { font-family: var(--display); font-size: 23px; font-weight: 600; }
 .card.hero .sub { color: #fff; opacity: .9; }
 .card.soft { background: var(--tema-soft); border: none; box-shadow: none; }
 .warn .kicker { color: var(--warn-ink); }
@@ -97,7 +101,7 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 .grow { flex: 1; min-width: 0; }
 
 /* botones */
-.btn { min-height: 54px; border-radius: 16px; border: none; padding: 0 20px; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--grad); color: var(--on-accent); text-decoration: none; box-shadow: 0 6px 16px rgba(79,59,217,0.22); max-width: 100%; text-align: center; }
+.btn { min-height: 54px; border-radius: 14px; border: none; padding: 0 20px; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--grad); color: var(--on-accent); text-decoration: none; box-shadow: none; max-width: 100%; text-align: center; }
 .btn.dark { background: var(--ink); color: var(--bg); box-shadow: none; }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
 .btn.light { background: var(--surface); color: var(--accent-ink); box-shadow: none; }
@@ -189,7 +193,7 @@ textarea { resize: none; }
 .onb-ico { width: 60px; height: 60px; border-radius: 20px; background: var(--grad); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-lg); margin-bottom: 6px; }
 .onb-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .onb-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 4px; padding: 16px 0 calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, rgba(0,0,0,0), var(--bg) 22px); margin-top: auto; }
-.brand { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand { font-family: var(--display); font-size: 30px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); font-variation-settings: 'opsz' 144; }
 .notif { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
 .notif .av { width: 34px; height: 34px; font-size: 14px; }
 
@@ -197,7 +201,7 @@ textarea { resize: none; }
 .sheet { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .sheet .wrap { display: flex; flex-direction: column; gap: 14px; padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
 .appbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 10px; background: var(--bg); min-width: 0; }
-.appbar .t { font-size: 20px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar .t { font-family: var(--display); font-size: 22px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .days button { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0; }
 .days button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -578,7 +582,7 @@ function toast(msg) {
 }
 function renderTop() {
   const p = paciente();
-  if (!p) return '<span class="brand" style="font-size:24px">Nosune</span>';
+  if (!p) return '<span class="brand" style="font-size:24px">nosune</span>';
   return '<button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de perfil">' + avatar(p.nombre, 'sm') + '<span class="t">' + esc(esMiPerfil(p) ? 'Vos' : nombrePac(p)) + '</span>' + svg('down', 18, 2.4) + '</button>'
     + '<button class="me-btn" data-a="sheet" data-v="ajustes" aria-label="Ajustes · ' + esc(quien()) + '">' + avatar(quien(), 'sm') + '</button>';
 }
@@ -632,7 +636,7 @@ const COL_PASO = { nombre: '', permisos: 'c-teal', cuidar: 'c-pink', ficha: 'c-c
 function onbPantalla({ paso, back, ico, titulo, sub, cuerpo, pie }) {
   const n = PASOS.indexOf(paso);
   const top = '<div class="onb-top">' + (back ? '<button class="iconbtn" data-a="onbAtras" data-v="' + back + '" aria-label="Volver">' + svg('back', 22, 2.4) + '</button>' : '')
-    + (n > 0 ? '<div class="bar" role="img" aria-label="Paso ' + (n + 1) + ' de ' + PASOS.length + '"><i style="width:' + Math.round((n + 1) / PASOS.length * 100) + '%"></i></div><span class="hint">' + (n + 1) + '/' + PASOS.length + '</span>' : '<span class="brand">Nosune</span>') + '</div>';
+    + (n > 0 ? '<div class="bar" role="img" aria-label="Paso ' + (n + 1) + ' de ' + PASOS.length + '"><i style="width:' + Math.round((n + 1) / PASOS.length * 100) + '%"></i></div><span class="hint">' + (n + 1) + '/' + PASOS.length + '</span>' : '<span class="brand">nosune</span>') + '</div>';
   return '<div class="onb">' + top + '<div class="onb-hero">' + (ico ? '<span class="onb-ico ' + (COL_PASO[paso] || '') + '">' + svg(ico, 30, 2) + '</span>' : '') + '<span class="h1">' + titulo + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'
     + '<div class="onb-body">' + (cuerpo || '') + '</div>' + (pie ? '<div class="onb-foot">' + pie + '</div>' : '') + '</div>';
 }

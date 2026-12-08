@@ -214,6 +214,9 @@ body.onb .toast { bottom: calc(150px + var(--kb, 0px) + env(safe-area-inset-bott
 /* con el teclado abierto: la app se achica hasta el teclado y el botón principal queda a la vista */
 #shell, .sheet { bottom: var(--kb, 0px); }
 body.kb nav.tabs { display: none; }
+/* escribiendo en el chat: como en el chat de Claude, solo el campo sube con el teclado; la barra y la ayuda se esconden */
+body.escribiendo nav.tabs, body.escribiendo .composer .hint { display: none; }
+body.escribiendo .composer { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 20px rgba(20,20,30,0.06); }
 .sheet .wrap > .btn:last-child { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
 .thinking { display: inline-flex; gap: 5px; }
 .thinking i { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); animation: blink 1.2s infinite; }
@@ -1640,8 +1643,11 @@ function ajustarTeclado() {
   document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb', kb > 80);
 }
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', ajustarTeclado); window.visualViewport.addEventListener('scroll', ajustarTeclado); }
-document.addEventListener('focusin', (ev) => { if (ev.target.matches && ev.target.matches('input, textarea')) setTimeout(() => { ajustarTeclado(); try { ev.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 300); });
+document.addEventListener('focusin', (ev) => { if (ev.target.matches && ev.target.matches('input, textarea') && !enComposer(ev.target)) setTimeout(() => { ajustarTeclado(); try { ev.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 300); });
 document.addEventListener('focusout', () => setTimeout(ajustarTeclado, 300));
+const enComposer = (el) => !!(el && el.closest && el.closest('#composer'));
+document.addEventListener('focusin', (ev) => { if (enComposer(ev.target)) { document.body.classList.add('escribiendo'); scrollEnd(); } });
+document.addEventListener('focusout', () => setTimeout(() => { if (!enComposer(document.activeElement)) document.body.classList.remove('escribiendo'); }, 150));
 
 const VIEWS = ['inicio', 'turnos', 'cargar', 'tareas', 'compras'];
 function route() { const h = location.hash.replace('#', ''); S.view = VIEWS.includes(h) ? h : 'inicio'; S.sheet = null; render(); toTop(); if (S.view === 'cargar') scrollEnd(); }

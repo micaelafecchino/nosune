@@ -6,7 +6,9 @@
 /* App mobile: un esqueleto fijo del alto de la pantalla. Arriba el encabezado, en el medio el contenido
    (lo único que scrollea, y solo hacia abajo) y abajo la barra de navegación. Nada scrollea de costado. */
 :root {
-  --bg: #F6F5FB; --surface: #FFFFFF; --surface-2: #F0EEF8; --ink: #17142B; --muted: #5E5A75; --line: #E7E4F0;
+  --bg: #F5F5F3; --surface: #FFFFFF; --surface-2: #EFEFEC; --ink: #1A1A24; --muted: #5F5F6B; --line: #E5E4E0;
+  --blue: #2F6FE4; --blue-soft: #E6EEFC; --teal: #0E9580; --teal-soft: #DDF3EE; --amber: #D9731F; --amber-soft: #FDEEDD;
+  --coral: #E14F3B; --coral-soft: #FDE8E4; --pink: #D2457A; --pink-soft: #FCE6EE; --violet-soft: #EEEBFF;
   --accent: #4F3BD9; --accent-2: #7B5CF0; --accent-soft: #EEEBFF; --accent-ink: #3524B0; --on-accent: #FFFFFF;
   --warn-bg: #FFF4EC; --warn-line: #F7C6A5; --warn-ink: #9A3412; --danger-bg: #FDEDEB; --danger-line: #F2B8B0; --danger-ink: #A11D12;
   --ok-ink: #1F7A55; --ok-bg: #E8F7EF;
@@ -17,12 +19,14 @@
   --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #100E1C; --surface: #1B1830; --surface-2: #242040; --ink: #F2F0FB; --muted: #B3AECB; --line: #2E2A48;
+  --bg: #121216; --surface: #1C1C22; --surface-2: #26262E; --ink: #F2F1F6; --muted: #B0AFBB; --line: #30303A;
+  --blue: #7FA8FF; --blue-soft: #1D2A44; --teal: #4FD1B5; --teal-soft: #15332D; --amber: #FFB066; --amber-soft: #3A2A18; --coral: #FF8A78; --coral-soft: #3D1F1A; --pink: #FF8DB5; --pink-soft: #3A1C29; --violet-soft: #2A2452;
   --accent: #8E7BFF; --accent-2: #A58FFF; --accent-soft: #2A2452; --accent-ink: #D8D0FF; --on-accent: #120E2A;
   --warn-bg: #36231A; --warn-line: #7A4426; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
   --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #100E1C; --surface: #1B1830; --surface-2: #242040; --ink: #F2F0FB; --muted: #B3AECB; --line: #2E2A48;
+  --bg: #121216; --surface: #1C1C22; --surface-2: #26262E; --ink: #F2F1F6; --muted: #B0AFBB; --line: #30303A;
+  --blue: #7FA8FF; --blue-soft: #1D2A44; --teal: #4FD1B5; --teal-soft: #15332D; --amber: #FFB066; --amber-soft: #3A2A18; --coral: #FF8A78; --coral-soft: #3D1F1A; --pink: #FF8DB5; --pink-soft: #3A1C29; --violet-soft: #2A2452;
   --accent: #8E7BFF; --accent-2: #A58FFF; --accent-soft: #2A2452; --accent-ink: #D8D0FF; --on-accent: #120E2A;
   --warn-bg: #36231A; --warn-line: #7A4426; --warn-ink: #FFC9A8; --danger-bg: #3A1C1A; --danger-line: #8A3A33; --danger-ink: #FFC2BC;
   --ok-ink: #8FE0BE; --ok-bg: #173327; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme: dark; }
@@ -37,6 +41,18 @@ img, svg { max-width: 100%; flex-shrink: 0; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3 { text-wrap: balance; margin: 0; }
 
+/* cada sección tiene su color; el violeta queda para la marca (botones principales, Cargar, selección) */
+body { --tema: var(--accent); --tema-soft: var(--violet-soft); }
+body[data-view="turnos"] { --tema: var(--blue); --tema-soft: var(--blue-soft); }
+body[data-view="tareas"] { --tema: var(--teal); --tema-soft: var(--teal-soft); }
+body[data-view="compras"] { --tema: var(--amber); --tema-soft: var(--amber-soft); }
+.c-blue { --c: var(--blue); --cs: var(--blue-soft); } .c-teal { --c: var(--teal); --cs: var(--teal-soft); } .c-amber { --c: var(--amber); --cs: var(--amber-soft); }
+.c-coral { --c: var(--coral); --cs: var(--coral-soft); } .c-pink { --c: var(--pink); --cs: var(--pink-soft); } .c-violet { --c: var(--accent); --cs: var(--violet-soft); }
+.card.acc { border-left: 5px solid var(--c); }
+.card.acc .kicker { color: var(--c); }
+.card.acc .bar > i { background: var(--c); }
+.tile .ico[class*="c-"], .onb-ico[class*="c-"] { background: var(--cs); color: var(--c); }
+.onb-ico[class*="c-"] { box-shadow: none; }
 /* esqueleto */
 #shell { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
 .wrap { width: 100%; max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -53,7 +69,7 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 /* encabezado */
 .chip { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: pointer; min-width: 0; max-width: 70%; }
 .chip .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.av { width: 40px; height: 40px; border-radius: 999px; background: var(--grad); color: #fff; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.av { width: 40px; height: 40px; border-radius: 999px; background: var(--c, var(--accent)); color: #fff; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
 .av.sm { width: 36px; height: 36px; font-size: 15px; }
 .av.lg { width: 52px; height: 52px; font-size: 21px; }
 .me-btn { width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0; }
@@ -73,7 +89,7 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 .card.warn { background: var(--warn-bg); border-color: var(--warn-line); box-shadow: none; }
 .card.hero { background: var(--grad); color: var(--on-accent); border: none; box-shadow: var(--shadow-lg); }
 .card.hero .sub { color: #fff; opacity: .9; }
-.card.soft { background: var(--accent-soft); border: none; box-shadow: none; }
+.card.soft { background: var(--tema-soft); border: none; box-shadow: none; }
 .warn .kicker { color: var(--warn-ink); }
 .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .row.between { justify-content: space-between; }
@@ -90,25 +106,25 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 .btn.block { width: 100%; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .iconbtn { width: 44px; height: 44px; border-radius: 999px; border: none; background: var(--surface); box-shadow: var(--shadow); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); flex-shrink: 0; }
-.dashed { min-height: 54px; border-radius: 16px; border: 2px dashed var(--line); background: transparent; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; color: var(--accent-ink); }
+.dashed { min-height: 54px; border-radius: 16px; border: 2px dashed var(--line); background: transparent; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; color: var(--tema); }
 
 /* barra de progreso, segmentos, filtros */
 .bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--grad); border-radius: 999px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 14px; }
 .seg button { min-height: 44px; border: none; border-radius: 11px; background: transparent; font-weight: 600; cursor: pointer; color: var(--muted); padding: 0 4px; }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--tema); box-shadow: var(--shadow); }
 .toggle { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .toggle[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
 /* listas */
 .item { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .check { width: 54px; height: 54px; flex-shrink: 0; border-radius: 16px; border: 2.5px solid var(--line); background: var(--surface); cursor: pointer; display: grid; place-items: center; }
-.check[aria-pressed="true"] { background: var(--grad); border-color: transparent; color: var(--on-accent); }
+.check[aria-pressed="true"] { background: var(--tema); border-color: transparent; color: #fff; }
 .done .ttl { text-decoration: line-through; color: var(--muted); }
-.tag { display: inline-flex; align-items: center; align-self: flex-start; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+.tag { display: inline-flex; align-items: center; align-self: flex-start; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--tema-soft); color: var(--tema); }
 .tag.warn { background: var(--warn-bg); color: var(--warn-ink); }
-.datebox { width: 60px; min-height: 68px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; line-height: 1.1; }
+.datebox { width: 60px; min-height: 68px; border-radius: 16px; background: var(--tema-soft); color: var(--tema); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; line-height: 1.1; }
 .datebox b { font-size: 24px; }
 .datebox small { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .empty { text-align: center; color: var(--muted); padding: 22px 14px; border-radius: var(--radius); border: 2px dashed var(--line); }
@@ -116,8 +132,8 @@ body.onb main .wrap { padding-top: calc(10px + env(safe-area-inset-top, 0px)); p
 /* barra de navegación */
 nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
 nav.tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; justify-content: center; border-radius: 14px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
-nav.tabs a[aria-current="page"] { color: var(--accent-ink); }
-nav.tabs a:not(.plus)[aria-current="page"] svg { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; width: 50px; }
+nav.tabs a[aria-current="page"] { color: var(--c, var(--accent-ink)); }
+nav.tabs a:not(.plus)[aria-current="page"] svg { background: var(--cs, var(--accent-soft)); border-radius: 999px; padding: 3px 12px; width: 50px; }
 nav.tabs a.plus { justify-content: flex-end; color: var(--ink); }
 nav.tabs a.plus span { width: 56px; height: 56px; margin-top: -22px; border-radius: 999px; background: var(--grad); color: #fff; display: grid; place-items: center; border: 4px solid var(--surface); box-shadow: var(--shadow-lg); }
 
@@ -546,7 +562,7 @@ function render() {
     document.getElementById('top').innerHTML = renderTop();
     document.getElementById('view').innerHTML = renderView();
     document.getElementById('tabs').innerHTML = renderTabs();
-    const onb = enOnboarding(); document.body.classList.toggle('onb', onb);
+    const onb = enOnboarding(); document.body.classList.toggle('onb', onb); document.body.dataset.view = onb ? 'onb' : S.view;
     document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && (S.cargarModo || 'chat') === 'chat' && paciente() && quien() ? renderComposer() : '';
     if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
@@ -563,14 +579,14 @@ function toast(msg) {
 function renderTop() {
   const p = paciente();
   if (!p) return '<span class="brand" style="font-size:24px">Nosune</span>';
-  return '<button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de perfil"><span class="av sm">' + inicial(p.nombre) + '</span><span class="t">' + esc(esMiPerfil(p) ? 'Vos' : nombrePac(p)) + '</span>' + svg('down', 18, 2.4) + '</button>'
-    + '<button class="me-btn" data-a="sheet" data-v="ajustes" aria-label="Ajustes · ' + esc(quien()) + '"><span class="av sm">' + inicial(quien()) + '</span></button>';
+  return '<button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de perfil">' + avatar(p.nombre, 'sm') + '<span class="t">' + esc(esMiPerfil(p) ? 'Vos' : nombrePac(p)) + '</span>' + svg('down', 18, 2.4) + '</button>'
+    + '<button class="me-btn" data-a="sheet" data-v="ajustes" aria-label="Ajustes · ' + esc(quien()) + '">' + avatar(quien(), 'sm') + '</button>';
 }
 function renderTabs() {
-  const t = [['inicio', 'Inicio', 'home'], ['turnos', 'Turnos', 'cal'], ['cargar', 'Cargar', 'plus'], ['tareas', 'Tareas', 'check'], ['compras', 'Compras', 'bag']];
-  return t.map(([id, label, ic]) => id === 'cargar'
+  const t = [['inicio', 'Inicio', 'home', 'c-violet'], ['turnos', 'Turnos', 'cal', 'c-blue'], ['cargar', 'Cargar', 'plus', ''], ['tareas', 'Tareas', 'check', 'c-teal'], ['compras', 'Compras', 'bag', 'c-amber']];
+  return t.map(([id, label, ic, c]) => id === 'cargar'
     ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + '</span>' + label + '</a>'
-    : '<a href="#' + id + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
+    : '<a href="#' + id + '" class="' + c + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
 }
 function renderView() {
   if (S.noDb) return '<div class="card warn"><span class="big">Abrí esta página desde Claude</span><span>La base de datos solo funciona dentro de claude.ai o de la app de Claude, con tu cuenta.</span></div>';
@@ -608,11 +624,16 @@ const VINC_CORTO = { hijo_a: 'Hijo o hija', pareja: 'Pareja', hermano_a: 'Herman
 const GRUPOS = { '0+': '0+', '0-': '0−', 'A+': 'A+', 'A-': 'A−', 'B+': 'B+', 'B-': 'B−', 'AB+': 'AB+', 'AB-': 'AB−' };
 const nombreUsu = (u) => [u.nombre, u.apellido].filter(Boolean).join(' ');
 const inicial = (n) => esc(String(n || '?').trim().charAt(0).toUpperCase() || '?');
+// Cada persona tiene su color de avatar (sale de su nombre, así es siempre el mismo).
+const COLS_AV = ['c-violet', 'c-blue', 'c-teal', 'c-amber', 'c-coral', 'c-pink'];
+const colAv = (n) => { let h = 0; for (const ch of String(n || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLS_AV[h % COLS_AV.length]; };
+const avatar = (n, extra) => '<span class="av ' + colAv(n) + (extra ? ' ' + extra : '') + '">' + inicial(n) + '</span>';
+const COL_PASO = { nombre: '', permisos: 'c-teal', cuidar: 'c-pink', ficha: 'c-coral', sumar: 'c-blue', avisos: 'c-amber' };
 function onbPantalla({ paso, back, ico, titulo, sub, cuerpo, pie }) {
   const n = PASOS.indexOf(paso);
   const top = '<div class="onb-top">' + (back ? '<button class="iconbtn" data-a="onbAtras" data-v="' + back + '" aria-label="Volver">' + svg('back', 22, 2.4) + '</button>' : '')
     + (n > 0 ? '<div class="bar" role="img" aria-label="Paso ' + (n + 1) + ' de ' + PASOS.length + '"><i style="width:' + Math.round((n + 1) / PASOS.length * 100) + '%"></i></div><span class="hint">' + (n + 1) + '/' + PASOS.length + '</span>' : '<span class="brand">Nosune</span>') + '</div>';
-  return '<div class="onb">' + top + '<div class="onb-hero">' + (ico ? '<span class="onb-ico">' + svg(ico, 30, 2) + '</span>' : '') + '<span class="h1">' + titulo + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'
+  return '<div class="onb">' + top + '<div class="onb-hero">' + (ico ? '<span class="onb-ico ' + (COL_PASO[paso] || '') + '">' + svg(ico, 30, 2) + '</span>' : '') + '<span class="h1">' + titulo + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'
     + '<div class="onb-body">' + (cuerpo || '') + '</div>' + (pie ? '<div class="onb-foot">' + pie + '</div>' : '') + '</div>';
 }
 function renderOnboarding(paso) {
@@ -621,7 +642,7 @@ function renderOnboarding(paso) {
     const us = S.data.usuarios.filter((u) => !u.deleted_at);
     if (us.length && !S.onb.nuevo) {
       return onbPantalla({ paso, ico: 'heart', titulo: '¿Quién sos?', sub: 'Elegí tu usuario para seguir en este celular.',
-        cuerpo: '<div class="tiles">' + us.map((u) => '<button class="tile" data-a="soyUsuario" data-id="' + esc(u.id) + '"><span class="av">' + inicial(u.nombre) + '</span><span class="grow"><b>' + esc(nombreUsu(u)) + '</b>' + (u.acepta_avisos == null ? '<span class="hint">Falta terminar el inicio</span>' : '') + '</span>' + svg('right', 22) + '</button>').join('') + '</div>',
+        cuerpo: '<div class="tiles">' + us.map((u) => '<button class="tile" data-a="soyUsuario" data-id="' + esc(u.id) + '">' + avatar(u.nombre) + '<span class="grow"><b>' + esc(nombreUsu(u)) + '</b>' + (u.acepta_avisos == null ? '<span class="hint">Falta terminar el inicio</span>' : '') + '</span>' + svg('right', 22) + '</button>').join('') + '</div>',
         pie: '<button class="btn ghost block" data-a="onbNuevo">Soy nueva o nuevo en Nosune</button>' });
     }
     return onbPantalla({ paso, back: us.length ? 'usuarios' : null, ico: 'heart', titulo: us.length ? 'Contanos quién sos' : 'Te damos la bienvenida', sub: 'Nosune ordena la salud de tu familia: turnos, remedios y quién se encarga de cada cosa.',
@@ -637,9 +658,9 @@ function renderOnboarding(paso) {
   if (paso === 'perfil') return onbPantalla({ paso: 'permisos', ico: 'user', titulo: 'Armando tu perfil…', sub: 'Es para cuidarte a vos. Después podés sumar a quien cuides.', pie: '<button class="btn block" data-a="miPerfil">Seguir</button>' });
   if (paso === 'cuidar') {
     const q = S.onb.quien || '';
-    const tile = (v, ico, titulo, texto) => '<button class="tile" data-a="onbQuien" data-v="' + v + '" aria-pressed="' + (q === v) + '"><span class="ico">' + svg(ico, 26) + '</span><span class="grow"><b>' + titulo + '</b><span class="sub">' + texto + '</span></span><span class="tick">' + svg('tick', 16, 3) + '</span></button>';
+    const tile = (v, ico, titulo, texto, c) => '<button class="tile" data-a="onbQuien" data-v="' + v + '" aria-pressed="' + (q === v) + '"><span class="ico ' + (c || '') + '">' + svg(ico, 26) + '</span><span class="grow"><b>' + titulo + '</b><span class="sub">' + texto + '</span></span><span class="tick">' + svg('tick', 16, 3) + '</span></button>';
     return onbPantalla({ paso, ico: 'users', titulo: '¿A quién vas a cuidar?', sub: 'Tu propio perfil ya está listo. Podés sumar a más personas cuando quieras.',
-      cuerpo: '<div class="tiles">' + tile('yo', 'user', 'Solo a mí', 'Mis turnos, mis remedios, mis cosas.') + tile('familia', 'users', 'También a alguien de mi familia', 'Mamá, papá, un hijo, un abuelo…') + '</div>'
+      cuerpo: '<div class="tiles">' + tile('yo', 'user', 'Solo a mí', 'Mis turnos, mis remedios, mis cosas.', 'c-teal') + tile('familia', 'users', 'También a alguien de mi familia', 'Mamá, papá, un hijo, un abuelo…', 'c-pink') + '</div>'
         + (q === 'familia' ? '<div class="card"><span class="h2">¿Quién es?</span><div class="two">' + inp('onbNom', 'Nombre', '', 'text', 'Ej.: Rosa') + inp('onbApe', 'Apellido', '') + '</div><span class="sub" style="font-weight:600">¿Qué sos de esa persona?</span>' + choices('onbVinc', VINC_CORTO, 'hijo_a') + '</div>' : '')
         + '<button class="btn link" data-a="seed">Prefiero ver primero una familia de ejemplo</button>',
       pie: '<button class="btn block" data-a="onbCuidar"' + (q ? '' : ' disabled') + '>Seguir</button>' });
@@ -657,13 +678,13 @@ function renderOnboarding(paso) {
     const otros = S.data.usuarios.filter((u) => u.id !== S.usuario && !ya.has(u.id) && !u.deleted_at);
     const mio = esMiPerfil(p);
     return onbPantalla({ paso, back: ATRAS.sumar, ico: 'users', titulo: '¿Quién más ayuda' + (mio ? ' con vos' : ' con ' + esc(p.nombre)) + '?', sub: 'Cada uno ve lo que le toca y le avisamos. Así nadie se queda con todo.',
-      cuerpo: (otros.length ? '<span class="kicker">Ya usan Nosune</span><div class="tiles">' + otros.map((u) => '<label class="tile"><input type="checkbox" id="su_' + esc(u.id) + '"><span class="av">' + inicial(u.nombre) + '</span><span class="grow"><b>' + esc(nombreUsu(u)) + '</b></span><span class="tick">' + svg('tick', 16, 3) + '</span></label>').join('') + '</div>' : '')
+      cuerpo: (otros.length ? '<span class="kicker">Ya usan Nosune</span><div class="tiles">' + otros.map((u) => '<label class="tile"><input type="checkbox" id="su_' + esc(u.id) + '">' + avatar(u.nombre) + '<span class="grow"><b>' + esc(nombreUsu(u)) + '</b></span><span class="tick">' + svg('tick', 16, 3) + '</span></label>').join('') + '</div>' : '')
         + '<span class="kicker">Alguien que no usa la app</span><div class="card">' + inp('sNom', 'Nombre', '', 'text', 'Ej.: Laura, la cuidadora') + '<span class="sub" style="font-weight:600">¿Qué es' + (mio ? ' tuyo' : ' de ' + esc(p.nombre)) + '?</span>' + choices('sVinc', VINC_CORTO, 'cuidadora') + '</div>'
         + '<span class="kicker">¿Qué van a poder ver?</span>' + choices('sAlc', { todo: 'Todo', solo_tareas: 'Solo tareas y compras' }, 'todo'),
       pie: '<button class="btn block" data-a="onbSumar">Seguir</button><button class="btn link block" data-a="onbPaso" data-v="avisos">Lo hago después</button>' });
   }
   if (paso === 'avisos') {
-    const n = (txt, cuando) => '<div class="notif"><span class="av">N</span><span class="grow"><b style="font-size:15px">Nosune · ' + cuando + '</b><br><span>' + txt + '</span></span></div>';
+    const n = (txt, cuando) => '<div class="notif"><span class="av c-violet">N</span><span class="grow"><b style="font-size:15px">Nosune · ' + cuando + '</b><br><span>' + txt + '</span></span></div>';
     return onbPantalla({ paso, back: ATRAS.avisos, ico: 'bell', titulo: '¿Te avisamos cuando haya algo para hacer?', sub: 'Solo lo importante. Por ejemplo:',
       cuerpo: n('Mañana a las 10:30 es el turno de Cardiología. Va Juan.', 'ahora') + n('Nadie se encarga de pedir el turno con traumatología.', 'ayer'),
       pie: '<button class="btn block" data-a="onbAvisos" data-v="1">Sí, avisame</button><button class="btn link block" data-a="onbAvisos" data-v="0">Ahora no</button>' });
@@ -689,11 +710,11 @@ function renderInicio() {
     h += '<section class="card hero"><span class="sub">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">' + (esMiPerfil(p) ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + esc(p.nombre) + ' en ') + esc(tituloEvento(e)) + '?</span>'
       + '<button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
   });
-  h += '<a class="card" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (oc.length ? hechas + ' de ' + oc.length : 'Ninguna') + '</span></span>'
+  h += '<a class="card acc c-teal" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (oc.length ? hechas + ' de ' + oc.length : 'Ninguna') + '</span></span>'
     + (oc.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + oc.length + ' tareas hechas"><i style="width:' + Math.round(hechas / oc.length * 100) + '%"></i></div>' : '<span class="sub">Cargá remedios o ejercicios desde Cargar.</span>') + '</a>';
   if (prox) {
     const d = diffDays(fechaDe(prox.fecha_hora), f);
-    h += '<section class="card"><span class="kicker">Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span>'
+    h += '<section class="card acc c-blue"><span class="kicker">Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span>'
       + '<span>' + esc(cap(fechaLarga(fechaDe(prox.fecha_hora)))) + (horaDe(prox.fecha_hora) ? ', ' + esc(horaDe(prox.fecha_hora)) : '') + '</span>'
       + (prox.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(prox.indicaciones) + '</span>' : '')
       + '<span class="sub">' + (prox.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(prox.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>'
@@ -701,7 +722,7 @@ function renderInicio() {
   }
   cs.forEach((c) => {
     const d = diffDays(c.prox, f);
-    h += '<section class="card"><span class="kicker">Para comprar</span><span class="big">' + esc(c.t.titulo) + '</span><span class="sub">' + esc(cuandoComprar(d)) + ' · ' + esc(respTexto(c.t.responsable_colaborador_id)) + '</span><a class="btn ghost small" href="#compras">Ir a compras</a></section>';
+    h += '<section class="card acc c-amber"><span class="kicker">Para comprar</span><span class="big">' + esc(c.t.titulo) + '</span><span class="sub">' + esc(cuandoComprar(d)) + ' · ' + esc(respTexto(c.t.responsable_colaborador_id)) + '</span><a class="btn ghost small" href="#compras">Ir a compras</a></section>';
   });
   const cuidaA = S.data.colaboradores.filter((c) => c.usuario_id === S.usuario && c.vinculo !== 'titular').length;
   if (esMiPerfil(p) && !cuidaA) h += '<section class="card soft"><span class="h2">¿Cuidás también a alguien más?</span><span>Sumá a tu mamá, tu papá o quien cuides. Vas a poder pasar de un perfil a otro tocando el nombre de arriba.</span><button class="btn ghost" data-a="sheet" data-v="pacientes">Agregar a alguien</button></section>';
@@ -863,8 +884,8 @@ function renderCargar() {
   if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
   return h + '</div>';
 }
-const MANUAL = [['turno', 'cal', 'Un turno', 'Con fecha, o para pedirlo'], ['tarea', 'check', 'Una tarea o un remedio', 'Todos los días, algunos días o una vez'], ['compra', 'bag', 'Una compra que se repite', 'Remedios, pañales, insumos'], ['gasto', 'money', 'Un gasto', 'Cuánto, en qué y quién pagó'], ['medicoNuevo', 'steth', 'Un médico', 'Con su institución y teléfono'], ['perfil', 'alert', 'Datos de emergencia', 'Alergias, coberturas y contactos']];
-const opcionesManual = () => '<div class="tiles">' + MANUAL.map(([v, ic, t, d]) => '<button class="tile" data-a="sheet" data-v="' + v + '"><span class="ico">' + svg(ic, 24) + '</span><span class="grow"><b>' + t + '</b><span class="sub">' + d + '</span></span>' + svg('right', 22) + '</button>').join('') + '</div>';
+const MANUAL = [['turno', 'cal', 'Un turno', 'Con fecha, o para pedirlo', 'c-blue'], ['tarea', 'check', 'Una tarea o un remedio', 'Todos los días, algunos días o una vez', 'c-teal'], ['compra', 'bag', 'Una compra que se repite', 'Remedios, pañales, insumos', 'c-amber'], ['gasto', 'money', 'Un gasto', 'Cuánto, en qué y quién pagó', 'c-amber'], ['medicoNuevo', 'steth', 'Un médico', 'Con su institución y teléfono', 'c-blue'], ['perfil', 'alert', 'Datos de emergencia', 'Alergias, coberturas y contactos', 'c-coral']];
+const opcionesManual = () => '<div class="tiles">' + MANUAL.map(([v, ic, t, d, c]) => '<button class="tile" data-a="sheet" data-v="' + v + '"><span class="ico ' + c + '">' + svg(ic, 24) + '</span><span class="grow"><b>' + t + '</b><span class="sub">' + d + '</span></span>' + svg('right', 22) + '</button>').join('') + '</div>';
 function renderComposer() {
   const c = S.chat || {}; let chips = '';
   if (c.phase === 'asking') {

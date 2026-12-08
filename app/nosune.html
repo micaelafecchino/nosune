@@ -250,6 +250,10 @@ const ICON = {
 };
 const svg = (name, size = 24, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
 
+ICON.pencil = '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>';
+ICON.money = '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>';
+ICON.refresh = '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>';
+ICON.steth = '<path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a4 4 0 0 0 8 0v-2"/><circle cx="19" cy="12" r="2"/>';
 ICON.alert = '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>';
 ICON.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
 ICON.users = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="3"/><path d="M16 14.5a5.5 5.5 0 0 1 6 5.5"/>';
@@ -543,7 +547,7 @@ function render() {
     document.getElementById('view').innerHTML = renderView();
     document.getElementById('tabs').innerHTML = renderTabs();
     const onb = enOnboarding(); document.body.classList.toggle('onb', onb);
-    document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && paciente() && quien() ? renderComposer() : '';
+    document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && (S.cargarModo || 'chat') === 'chat' && paciente() && quien() ? renderComposer() : '';
     if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
   });
@@ -846,7 +850,11 @@ function itemTexto(it) {
 function renderCargar() {
   if (!S.chat) newChat(null);
   const c = S.chat;
-  let h = '<div class="row between"><span class="h1">Cargar</span><button class="chip-sm" data-a="nuevoChat">Empezar de nuevo</button></div><div class="msgs">';
+  const modo = S.cargarModo || 'chat';
+  let h = '<div class="row between"><span class="h1">Cargar</span>' + (modo === 'chat' && c.msgs.length > 1 ? '<button class="iconbtn" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '</div>'
+    + '<div class="seg" role="group" aria-label="Cómo cargar"><button data-a="cmodo" data-v="chat" aria-pressed="' + (modo === 'chat') + '"><span class="row" style="justify-content:center;gap:6px">' + svg('mic', 20, 2.2) + 'Contarlo</span></button><button data-a="cmodo" data-v="mano" aria-pressed="' + (modo === 'mano') + '"><span class="row" style="justify-content:center;gap:6px">' + svg('pencil', 20, 2.2) + 'A mano</span></button></div>';
+  if (modo === 'mano') return h + '<span class="sub">Elegí qué querés cargar.</span>' + opcionesManual();
+  h += '<div class="msgs">';
   c.msgs.forEach((m) => {
     if (m.who === 'found') h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
     else if (m.who === 'done') h += '<div class="bub bot card" style="background:var(--accent-soft);border:none"><span>' + esc(m.text) + '</span>' + (S.cfg && S.cfg.url ? '<a class="btn small" href="' + esc(S.cfg.url) + '" target="_blank" rel="noopener">Ver cómo quedó en la planilla</a>' : '') + '</div>';
@@ -855,6 +863,8 @@ function renderCargar() {
   if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
   return h + '</div>';
 }
+const MANUAL = [['turno', 'cal', 'Un turno', 'Con fecha, o para pedirlo'], ['tarea', 'check', 'Una tarea o un remedio', 'Todos los días, algunos días o una vez'], ['compra', 'bag', 'Una compra que se repite', 'Remedios, pañales, insumos'], ['gasto', 'money', 'Un gasto', 'Cuánto, en qué y quién pagó'], ['medicoNuevo', 'steth', 'Un médico', 'Con su institución y teléfono'], ['perfil', 'alert', 'Datos de emergencia', 'Alergias, coberturas y contactos']];
+const opcionesManual = () => '<div class="tiles">' + MANUAL.map(([v, ic, t, d]) => '<button class="tile" data-a="sheet" data-v="' + v + '"><span class="ico">' + svg(ic, 24) + '</span><span class="grow"><b>' + t + '</b><span class="sub">' + d + '</span></span>' + svg('right', 22) + '</button>').join('') + '</div>';
 function renderComposer() {
   const c = S.chat || {}; let chips = '';
   if (c.phase === 'asking') {
@@ -863,7 +873,7 @@ function renderComposer() {
   } else if (c.phase === 'review') {
     return '<div class="composer"><div class="wrap"><div class="row"><button class="btn grow" data-a="guardarTodo">Guardar todo</button><button class="btn ghost" data-a="nuevoChat">Descartar</button></div></div></div>';
   } else if (c.phase === 'idle' || c.phase === 'error' || c.phase === 'done') {
-    chips = '<div class="chips"><button data-a="sheet" data-v="manual">Cargar a mano</button></div>';
+    chips = '';
   }
   const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
@@ -1179,8 +1189,7 @@ function renderSheet() {
       + (pm.es_cabecera ? '' : '<button class="btn ghost" data-a="cabecera" data-id="' + esc(pm.id) + '">Es su médico de cabecera</button>')
       + (m.estado_verificacion === 'verificado' ? '' : '<div class="card soft"><span class="kicker">Solo para la prueba</span><span class="sub">En la app real lo verifica el equipo de Nosune con los registros públicos. Acá lo podés marcar a mano para probar que otra familia lo encuentre.</span><button class="btn ghost" data-a="verificarMedico" data-id="' + esc(m.id) + '">Marcar como verificado</button></div>') : '<p class="empty">Ya no está.</p>');
   } else if (s.v === 'manual') {
-    h += sheetHead('Cargar a mano') + '<span class="sub">Si preferís no usar el chat.</span>'
-      + [['turno', 'Un turno'], ['tarea', 'Una tarea o un remedio'], ['compra', 'Una compra que se repite'], ['gasto', 'Un gasto'], ['medicoNuevo', 'Un médico'], ['perfil', 'Alergias, coberturas o contactos']].map(([v, l]) => '<button class="btn ghost block" data-a="sheet" data-v="' + v + '">' + l + '</button>').join('');
+    h += sheetHead('Cargar a mano') + opcionesManual();
   }
   return h + '</div>';
 }
@@ -1443,6 +1452,7 @@ document.addEventListener('click', async (ev) => {
     }
     case 'gastoNo': S.onb.gastoDe = null; render(); break;
     case 'contar': S.sheet = null; newChat(id); S.view = 'cargar'; location.hash = '#cargar'; render(); break;
+    case 'cmodo': S.cargarModo = v; render(); toTop(); break;
     case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
     case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
     case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;

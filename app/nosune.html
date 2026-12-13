@@ -193,6 +193,29 @@ textarea { resize: none; }
 .onb-ico { width: 60px; height: 60px; border-radius: 20px; background: var(--grad); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-lg); margin-bottom: 6px; }
 .onb-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .mailtile { width: 100%; }
+.h2.sec { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.carrusel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.carrusel::-webkit-scrollbar { display: none; }
+.foco { flex: 0 0 calc(100% - 28px); scroll-snap-align: center; min-height: 230px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: 0 2px 10px rgba(23,20,43,.05); }
+.foco:only-child { flex-basis: 100%; }
+.foco .kicker { display: flex; align-items: center; gap: 6px; color: var(--c, var(--accent)); }
+.foco .big { font-family: var(--display); font-size: 26px; line-height: 1.12; letter-spacing: -0.02em; }
+.foco > .btn, .foco > .row { margin-top: auto; }
+.foco.hero { background: var(--accent); color: #fff; border: none; }
+.foco.hero .kicker { color: rgba(255,255,255,.85); }
+.dots { display: flex; justify-content: center; gap: 7px; margin-top: -4px; }
+.dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: all .2s; }
+.dots i.on { background: var(--ink); width: 20px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tile2 { font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; min-height: 168px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 2px 10px rgba(23,20,43,.05); min-width: 0; }
+.tile2:active { transform: scale(.98); }
+.t2h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.t2h .ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--cs); color: var(--c); flex: none; }
+.t2n { font-family: var(--display); font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; margin-top: 6px; }
+.t2p { font-size: 15px; color: var(--muted, #5c5a66); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin-top: auto; }
+.avs { display: flex; margin-bottom: 4px; }
+.avs .av { margin-right: -6px; border: 2px solid var(--surface); }
+.av.xs { width: 26px; height: 26px; font-size: 13px; }
 .sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .sug { font: inherit; font-size: 16px; font-weight: 700; min-height: 104px; padding: 14px 6px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; line-height: 1.15; }
 .sug .ico { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--cs); color: var(--c); }
@@ -610,6 +633,11 @@ function renderBurbuja(onb) {
     : '<b>¿Alguna novedad' + (esMiPerfil(p) ? '' : ' de ' + esc(p.nombre)) + '?</b><span>Contámela acá y la ordeno.</span>';
   return '<div class="burbuja" role="status"><a href="#cargar" class="grow">' + txt + '</a><button class="iconbtn" data-a="burbujaNo" aria-label="Cerrar">' + svg('x', 18, 2.4) + '</button></div>';
 }
+document.addEventListener('scroll', (ev) => {
+  const c = ev.target; if (!c || c.id !== 'carrusel') return;
+  const k = Math.round(c.scrollLeft / Math.max(1, c.firstElementChild ? c.firstElementChild.offsetWidth + 12 : c.clientWidth));
+  document.querySelectorAll('#dots i').forEach((d, n) => d.classList.toggle('on', n === k));
+}, true);
 // El contenido scrollea dentro de <main> (o de la hoja abierta), nunca la ventana.
 function toTop() { const m = document.getElementById('app'); if (m) m.scrollTop = 0; const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0; }
 const ES_ERROR = /^(Escribí|Elegí|No se pudo|No hay|Para seguir|Ya hay|La base|Primero|Tu cuenta|La fecha|Ese médico ya)|ya está\.$/;
@@ -761,40 +789,65 @@ function renderOnboarding(paso) {
 }
 
 // ---------- inicio ----------
-function renderInicio() {
-  const p = paciente(); const f = hoy();
-  const libres = delPac('tareas').filter((t) => t.estado === 'libre');
-  const prox = proximos()[0]; const sc = sinContar();
-  const oc = ocurrencias(f); const hechas = oc.filter((o) => { const r = hechaOc(o); return r && r.estado === 'hecha'; }).length;
-  const cs = compras().filter((c) => diffDays(c.prox, f) <= 5);
-  let h = '<div class="row" style="justify-content:flex-end"><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
-  libres.slice(0, 3).forEach((t) => {
-    h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span>'
-      + '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>'
-      + '<button class="btn link" data-a="sheet" data-v="asignar" data-id="' + esc(t.id) + '">Elegir a otra persona</button></section>';
-  });
-  if (libres.length > 3) h += '<span class="sub">Y ' + (libres.length - 3) + ' cosas más sin responsable.</span>';
-  sc.slice(0, 1).forEach((e) => {
-    h += '<section class="card hero"><span class="sub">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">' + (esMiPerfil(p) ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + esc(p.nombre) + ' en ') + esc(tituloEvento(e)) + '?</span>'
-      + '<button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
-  });
-  h += '<a class="card acc c-teal" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (oc.length ? hechas + ' de ' + oc.length : 'Ninguna') + '</span></span>'
-    + (oc.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + oc.length + ' tareas hechas"><i style="width:' + Math.round(hechas / oc.length * 100) + '%"></i></div>' : '<span class="sub">Pedíselos al Asistente: «le dieron un remedio nuevo».</span>') + '</a>';
+// La home sigue la idea de "En foco" + "De un vistazo": primero lo urgente en tarjetas grandes que se deslizan,
+// después cuatro mosaicos con lo último que pasó, lo que te toca, lo que hay que comprar y lo que les toca a otros.
+const ultimos = () => {
+  const p = paciente(); const yoMismo = esMiPerfil(p); const desde = addDays(hoy(), -60); const out = [];
+  realizados().filter((e) => fechaDe(e.fecha_hora) >= desde).forEach((e) => out.push({ f: fechaDe(e.fecha_hora), ic: 'cal', txt: (yoMismo ? 'Fuiste a ' : 'Fue a ') + tituloEvento(e), id: e.id }));
+  delPac('estudios').filter((x) => x.estado === 'con_resultado' && (x.fecha_realizado || '') >= desde).forEach((x) => out.push({ f: x.fecha_realizado, ic: 'check', txt: 'Resultado: ' + x.nombre }));
+  delPac('tratamientos').filter((t) => (t.fecha_inicio || '') >= desde).forEach((t) => out.push({ f: t.fecha_inicio, ic: 'check', txt: (t.reemplaza_tratamiento_id ? 'Cambio de remedio: ' : 'Remedio nuevo: ') + t.medicamento }));
+  compras().forEach((c) => S.data.tarea_registros.filter((r) => r.tarea_id === c.t.id && r.estado === 'hecha' && fechaDe(r.fecha_programada) >= desde).forEach((r) => out.push({ f: fechaDe(r.fecha_programada), ic: 'bag', txt: 'Se compró ' + c.t.titulo })));
+  return out.filter((x) => validDate(x.f)).sort((a, b) => b.f.localeCompare(a.f));
+};
+const misPendientes = () => {
+  const f = hoy();
+  const oc = ocurrencias(f).filter((o) => esMio(o.t.responsable_colaborador_id) && !hechaOc(o)).map((o) => ({ t: o.t, txt: o.t.titulo + (o.hora ? ' · ' + o.hora : ''), hoy: true }));
+  return aPedir().filter((t) => esMio(t.responsable_colaborador_id)).map((t) => ({ t, txt: t.titulo })).concat(oc);
+};
+const paraOtros = () => {
+  const f = hoy(); const g = {};
+  const sumar = (k, t, txt) => { (g[k] = g[k] || []).push({ t, txt }); };
+  aPedir().forEach((t) => { if (!esMio(t.responsable_colaborador_id)) sumar(t.responsable_colaborador_id || '', t, t.titulo); });
+  ocurrencias(f).filter((o) => !hechaOc(o) && !esMio(o.t.responsable_colaborador_id)).forEach((o) => sumar(o.t.responsable_colaborador_id || '', o.t, o.t.titulo + (o.hora ? ' · ' + o.hora : '')));
+  compras().filter((c) => diffDays(c.prox, f) <= 7 && !esMio(c.t.responsable_colaborador_id)).forEach((c) => sumar(c.t.responsable_colaborador_id || '', c.t, 'Comprar ' + c.t.titulo));
+  return g;
+};
+function enFoco() {
+  const p = paciente(); const f = hoy(); const cards = [];
+  const pm = propMail();
+  if (pm) cards.push('<div class="foco c-blue"><span class="kicker">' + svg('mail', 18) + ' De tu mail</span><span class="big">Encontré ' + pm.items.length + (pm.items.length === 1 ? ' cosa' : ' cosas') + ' para cargar</span><span class="sub">' + esc(pm.items.map((it) => itemTexto(it)[2]).slice(0, 3).join(' · ')) + '</span><a class="btn" href="#cargar">Revisar</a></div>');
+  sinContar().slice(0, 2).forEach((e) => cards.push('<div class="foco hero"><span class="kicker">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">' + (esMiPerfil(p) ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + esc(p.nombre) + ' en ') + esc(tituloEvento(e)) + '?</span><button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></div>'));
+  const prox = proximos()[0];
   if (prox) {
     const d = diffDays(fechaDe(prox.fecha_hora), f);
-    h += '<section class="card acc c-blue"><span class="kicker">Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span>'
-      + '<span>' + esc(cap(fechaLarga(fechaDe(prox.fecha_hora)))) + (horaDe(prox.fecha_hora) ? ', ' + esc(horaDe(prox.fecha_hora)) : '') + '</span>'
-      + (prox.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(prox.indicaciones) + '</span>' : '')
-      + '<span class="sub">' + (prox.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(prox.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>'
-      + '<button class="btn" data-a="sheet" data-v="evento" data-id="' + esc(prox.id) + '">Ver turno</button></section>';
+    cards.push('<div class="foco c-blue"><span class="kicker">' + svg('cal', 18) + ' Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span><span>' + esc(cap(fechaLarga(fechaDe(prox.fecha_hora)))) + (horaDe(prox.fecha_hora) ? ', ' + esc(horaDe(prox.fecha_hora)) : '') + '</span>'
+      + (prox.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(prox.indicaciones) + '</span>' : '<span class="sub">' + (prox.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(prox.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>')
+      + '<button class="btn ghost" data-a="sheet" data-v="evento" data-id="' + esc(prox.id) + '">Ver turno</button></div>');
   }
-  cs.forEach((c) => {
-    const d = diffDays(c.prox, f);
-    h += '<section class="card acc c-amber"><span class="kicker">Para comprar</span><span class="big">' + esc(c.t.titulo) + '</span><span class="sub">' + esc(cuandoComprar(d)) + ' · ' + esc(respTexto(c.t.responsable_colaborador_id)) + '</span><a class="btn ghost small" href="#compras">Ir a compras</a></section>';
-  });
+  delPac('tareas').filter((t) => t.estado === 'libre').slice(0, 2).forEach((t) => cards.push('<div class="foco c-coral"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span><span class="grow"></span><div class="row"><button class="btn dark grow" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button><button class="btn ghost" data-a="sheet" data-v="asignar" data-id="' + esc(t.id) + '">Otra persona</button></div></div>'));
+  if (!cards.length) cards.push('<div class="foco c-teal"><span class="kicker">' + svg('check', 18) + ' Todo en orden</span><span class="big">No hay nada urgente</span><span class="sub">Si pasó algo, contáselo al asistente.</span><a class="btn ghost" href="#cargar">' + svg('spark', 20, 2.2) + ' Ir al asistente</a></div>');
+  return '<div class="carrusel" id="carrusel">' + cards.join('') + '</div>' + (cards.length > 1 ? '<div class="dots" id="dots">' + cards.map((_, k) => '<i' + (k === 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' : '');
+}
+function renderInicio() {
+  const p = paciente(); const f = hoy();
+  const ul = ultimos(); const mp = misPendientes(); const cs = compras().filter((c) => diffDays(c.prox, f) <= 7); const otros = paraOtros();
+  const nOtros = Object.values(otros).reduce((a, l) => a + l.length, 0); const quienes = Object.keys(otros);
+  let h = '<div class="row between"><span class="h2 sec">En foco</span><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>' + enFoco();
+  const tile = (a, c, ic, tit, num, pie) => '<button class="tile2 ' + c + '" ' + a + '><span class="t2h"><span class="ico">' + svg(ic, 20, 2.2) + '</span>' + tit + '</span><span class="t2n">' + num + '</span><span class="t2p">' + pie + '</span></button>';
+  h += '<div class="row between" style="margin-top:6px"><span class="h2 sec">De un vistazo</span></div><div class="grid2">'
+    + tile('data-a="sheet" data-v="ultimo"', 'c-violet', 'refresh', 'Lo último', ul.length ? esc(fechaCorta(ul[0].f)) : '—', ul.length ? ul.slice(0, 2).map((x) => esc(x.txt)).join('<br>') : 'Todavía no hay nada')
+    + tile('data-a="sheet" data-v="misTareas"', 'c-teal', 'check', 'Te toca', mp.length || '0', mp.length ? esc(mp[0].txt) + (mp.length > 1 ? '<br>y ' + (mp.length - 1) + ' más' : '') : 'Nada pendiente')
+    + tile('data-a="ir" data-v="compras"', 'c-amber', 'bag', 'Para comprar', cs.length || '0', cs.length ? esc(cs[0].t.titulo) + '<br>' + esc(cuandoComprar(diffDays(cs[0].prox, f)).replace('Hay que comprarlo ', '')) : 'Nada esta semana')
+    + tile('data-a="sheet" data-v="otros"', 'c-pink', 'users', 'Pedirle a otros', nOtros || '0', nOtros ? '<span class="avs">' + quienes.slice(0, 4).map((k) => avatar(k ? nombreColab(k) || '?' : '?', 'xs')).join('') + '</span>' + esc(quienes.map((k) => (k ? nombreColab(k) : 'Nadie todavía')).slice(0, 2).join(', ')) : 'Nadie tiene pendientes')
+    + '</div>';
   const cuidaA = S.data.colaboradores.filter((c) => c.usuario_id === S.usuario && c.vinculo !== 'titular').length;
   if (esMiPerfil(p) && !cuidaA) h += '<section class="card soft"><span class="h2">¿Cuidás también a alguien más?</span><span>Sumá a tu mamá, tu papá o quien cuides. Vas a poder pasar de un perfil a otro tocando el nombre de arriba.</span><button class="btn ghost" data-a="sheet" data-v="pacientes">Agregar a alguien</button></section>';
   return h;
+}
+const fechaCorta = (s) => { const d = diffDays(s, hoy()); return d === 0 ? 'Hoy' : d === -1 ? 'Ayer' : d > -7 ? cap(DIAS_C[parseISO(s).getDay()]) : parseISO(s).getDate() + ' ' + MESES[parseISO(s).getMonth()].slice(0, 3); };
+function mensajePara(k, lista) {
+  const n = nombreColab(k) || ''; const p = paciente();
+  return 'Hola' + (n ? ' ' + n : '') + '! Te paso lo que quedó pendiente' + (esMiPerfil(p) ? '' : ' de ' + p.nombre) + ':\n' + lista.map((x) => '• ' + x.txt).join('\n') + '\nGracias!';
 }
 
 // ---------- turnos ----------
@@ -1421,6 +1474,18 @@ function renderSheet() {
   } else if (s.v === 'nuevoColab') {
     const ya = new Set(colabs().map((c) => c.usuario_id).filter(Boolean)); const otros = S.data.usuarios.filter((u) => !ya.has(u.id) && !u.deleted_at);
     h += sheetHead('Sumar a alguien') + '<div class="card">' + (otros.length ? '<label class="f">¿Ya usa Nosune?<select id="ncUsu">' + opt('', 'No: lo anoto por nombre', '') + otros.map((u) => opt(u.id, 'Sí: ' + [u.nombre, u.apellido].filter(Boolean).join(' '), '')).join('') + '</select></label>' : '') + inp('ncNom', 'Nombre (si no usa la app)', '') + '<label class="f">¿Qué es de ' + esc(p.nombre) + '?' + vincSelect('ncVinc', 'hijo_a') + '</label><label class="f">¿Qué puede ver?' + sel('ncAlc', ALCANCES, 'todo') + '</label><label class="f">¿Qué puede hacer?' + sel('ncPerm', PERMISOS, 'editor') + '</label><span class="hint">En esta prueba todos ven todo: el permiso queda guardado, pero la app todavía no lo aplica.</span></div><button class="btn" data-a="nuevoColab">Sumar</button>';
+  } else if (s.v === 'ultimo') {
+    const ul = ultimos();
+    h += sheetHead('Lo último') + (ul.length ? ul.slice(0, 30).map((x) => '<' + (x.id ? 'button data-a="sheet" data-v="evento" data-id="' + esc(x.id) + '"' : 'div') + ' class="card" style="flex-direction:row;justify-content:flex-start;text-align:left;gap:12px;align-items:center;width:100%;font:inherit;color:inherit">' + '<span class="ico c-violet" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--cs);color:var(--c);flex:none">' + svg(x.ic, 20) + '</span><span class="grow"><b>' + esc(x.txt) + '</b><br><span class="sub">' + esc(cap(fechaLarga(x.f))) + '</span></span></' + (x.id ? 'button' : 'div') + '>').join('') : '<p class="empty">En los últimos dos meses no se cargó nada.</p>');
+  } else if (s.v === 'misTareas') {
+    const mp = misPendientes();
+    h += sheetHead('Te toca') + (mp.length ? mp.map((x) => '<div class="card acc c-teal"><b class="big">' + esc(x.txt) + '</b>' + (x.t.descripcion ? '<span class="sub">' + esc(x.t.descripcion) + '</span>' : '')
+      + (x.t.tipo === 'sacar_turno' || x.t.tipo === 'hacer_estudio' ? '<button class="btn" data-a="asist" data-v="Ya pedí el turno" data-tarea="' + esc(x.t.id) + '">Ya lo pedí: cargar el turno</button>' : '<a class="btn ghost" href="#tareas">Ver en tareas de hoy</a>') + '</div>').join('') : '<p class="empty">No tenés nada pendiente. ¡Bien!</p>');
+  } else if (s.v === 'otros') {
+    const g = paraOtros(); const ks = Object.keys(g).sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1));
+    h += sheetHead('Pedirle a otros') + (ks.length ? ks.map((k) => '<div class="card"><div class="row" style="gap:10px;align-items:center">' + avatar(k ? nombreColab(k) || '?' : '?') + '<span class="grow"><b>' + esc(k ? nombreColab(k) || 'Alguien' : 'Nadie se encarga todavía') + '</b>' + (k ? '<br><span class="sub">' + esc(VINCULOS[(byId('colaboradores', k) || {}).vinculo] || '') + '</span>' : '') + '</span></div>'
+      + g[k].map((x) => '<span class="row" style="gap:8px">• <span class="grow">' + esc(x.txt) + '</span>' + (k ? '' : '<button class="btn link small" data-a="sheet" data-v="asignar" data-id="' + esc(x.t.id) + '">Elegir</button>') + '</span>').join('')
+      + (k ? '<button class="btn ghost" data-a="avisar" data-id="' + esc(k) + '">' + svg('send', 20) + ' Mandarle un recordatorio</button>' : '') + '</div>').join('') : '<p class="empty">Nadie tiene cosas pendientes.</p>');
   } else if (s.v === 'mail') {
     h += sheetHead('Buscar en tu mail') + '<div class="onb-hero"><span class="onb-ico c-blue">' + svg('mail', 30, 2) + '</span><span class="h1">¿Buscamos tus turnos en el mail?</span><span class="sub">Muchos turnos y resultados llegan por mail. Nosune los encuentra y te los muestra para que los cargues con un toque.</span></div>'
       + '<div class="card"><span class="row" style="gap:10px;align-items:flex-start">' + svg('tick', 20, 3) + '<span>Solo buscamos mails de turnos, estudios y resultados de los últimos 6 meses.</span></span><span class="row" style="gap:10px;align-items:flex-start">' + svg('tick', 20, 3) + '<span>Nada se guarda sin que lo revises.</span></span><span class="row" style="gap:10px;align-items:flex-start">' + svg('tick', 20, 3) + '<span>No mandamos ni borramos mails. Podés quitar el permiso cuando quieras desde Ajustes.</span></span></div>'
@@ -1708,6 +1773,13 @@ document.addEventListener('click', async (ev) => {
     }
     case 'gastoNo': S.onb.gastoDe = null; render(); break;
     case 'sug': enviar(v); break;
+    case 'ir': S.sheet = null; location.hash = '#' + v; break;
+    case 'avisar': {
+      const g = paraOtros(); const txt = mensajePara(id, g[id] || []);
+      try { if (navigator.share) { await navigator.share({ text: txt }); break; } } catch (e) { if (e && e.name === 'AbortError') break; }
+      try { await navigator.clipboard.writeText(txt); toast('Copié el mensaje: pegalo en WhatsApp.'); } catch (e) { toast('No pude copiar el mensaje.'); }
+      break;
+    }
     case 'mailProp': { const r = propMail(); if (!r) break; S.mailProp = null; newChat(null); mostrarMail(S.chat, r); if (location.hash !== '#cargar') location.hash = '#cargar'; render(); scrollEnd(); break; }
     case 'mailNo': { const r = propMail(); if (!r) break; S.mailProp = null; await nuevaCarga('novedad', 'mail', 'Descartado del mail: ' + r.mails.map((m) => m.asunto).join(' · '), { estado: 'descartada', confirmada_at: null, preguntas: { mails: r.mails } }); toast('Listo, no te los vuelvo a mostrar.'); render(); break; }
     case 'burbujaNo': S.bubbleUntil = 0; render(); break;

@@ -193,6 +193,8 @@ textarea { resize: none; }
 .onb-ico { width: 60px; height: 60px; border-radius: 20px; background: var(--grad); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-lg); margin-bottom: 6px; }
 .onb-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .mailtile { width: 100%; }
+.sugs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sug { font: inherit; font-size: 16px; font-weight: 600; padding: 10px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
 .login .login-hero { display: flex; flex-direction: column; gap: 12px; padding-top: 12vh; }
 .login .login-brand { font-size: 46px; margin-bottom: 8px; }
 .login-bul { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
@@ -280,6 +282,7 @@ const ICON = {
 };
 const svg = (name, size = 24, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
 
+ICON.spark = '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
 ICON.mail = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>';
 ICON.pencil = '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>';
 ICON.money = '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>';
@@ -413,8 +416,6 @@ function infoMedico(m) {
   const pm = pms.find((x) => mios.has(x.paciente_id)) || pms[0] || {};
   return { especialidad: nomEsp(pm.especialidad_id) || '', institucion: nomInst(pm.institucion_id) || '', direccion: dirInst(pm.institucion_id) || '', telefono: m.telefono_institucional || '' };
 }
-const listaMedicos = () => '<datalist id="dlMed">' + medicosVisibles().map((m) => '<option value="' + esc(nomMedico(m)) + '">').join('') + '</datalist>';
-const listaInst = () => '<datalist id="dlInst">' + S.data.instituciones.filter((i) => i.estado_verificacion === 'verificado' || S.data.paciente_medicos.some((pm) => pm.institucion_id === i.id && misPacientes().some((x) => x.id === pm.paciente_id)) || S.data.eventos.some((e) => e.institucion_id === i.id && misPacientes().some((x) => x.id === e.paciente_id))).map((i) => '<option value="' + esc(i.nombre) + '">').join('') + '</datalist>';
 async function asegurarInstDir(nombre, direccion) {
   const id = await asegurarInst(nombre, { direccion: direccion || null }); if (!id) return null;
   const i = byId('instituciones', id); if (i && direccion && i.direccion !== direccion) await upd('instituciones', id, { direccion });
@@ -578,7 +579,7 @@ function render() {
     document.getElementById('view').innerHTML = renderView();
     document.getElementById('tabs').innerHTML = renderTabs();
     const onb = enOnboarding(); document.body.classList.toggle('onb', onb); document.body.dataset.view = onb ? 'onb' : S.view;
-    document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && (S.cargarModo || 'chat') === 'chat' && paciente() && quien() ? renderComposer() : '';
+    document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && paciente() && quien() ? renderComposer() : '';
     if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
   });
@@ -598,7 +599,7 @@ function renderTop() {
     + '<button class="me-btn" data-a="sheet" data-v="ajustes" aria-label="Ajustes · ' + esc(quien()) + '">' + avatar(quien(), 'sm') + '</button>';
 }
 function renderTabs() {
-  const t = [['inicio', 'Inicio', 'home', 'c-violet'], ['turnos', 'Turnos', 'cal', 'c-blue'], ['cargar', 'Cargar', 'plus', ''], ['tareas', 'Tareas', 'check', 'c-teal'], ['compras', 'Compras', 'bag', 'c-amber']];
+  const t = [['inicio', 'Inicio', 'home', 'c-violet'], ['turnos', 'Turnos', 'cal', 'c-blue'], ['cargar', 'Asistente', 'spark', ''], ['tareas', 'Tareas', 'check', 'c-teal'], ['compras', 'Compras', 'bag', 'c-amber']];
   return t.map(([id, label, ic, c]) => id === 'cargar'
     ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + '</span>' + label + '</a>'
     : '<a href="#' + id + '" class="' + c + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
@@ -752,7 +753,7 @@ function renderInicio() {
       + '<button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></section>';
   });
   h += '<a class="card acc c-teal" href="#tareas" style="text-decoration:none;color:inherit"><span class="row between"><span class="h2">Tareas de hoy</span><span class="sub">' + (oc.length ? hechas + ' de ' + oc.length : 'Ninguna') + '</span></span>'
-    + (oc.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + oc.length + ' tareas hechas"><i style="width:' + Math.round(hechas / oc.length * 100) + '%"></i></div>' : '<span class="sub">Cargá remedios o ejercicios desde Cargar.</span>') + '</a>';
+    + (oc.length ? '<div class="bar" role="img" aria-label="' + hechas + ' de ' + oc.length + ' tareas hechas"><i style="width:' + Math.round(hechas / oc.length * 100) + '%"></i></div>' : '<span class="sub">Pedíselos al Asistente: «le dieron un remedio nuevo».</span>') + '</a>';
   if (prox) {
     const d = diffDays(fechaDe(prox.fecha_hora), f);
     h += '<section class="card acc c-blue"><span class="kicker">Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span>'
@@ -791,7 +792,7 @@ function aPedirCard(t) {
   return '<section class="card warn"><span class="kicker">' + (t.tipo === 'hacer_estudio' ? 'Estudio: falta sacar turno' : 'Falta pedir turno') + '</span><span class="big">' + esc(t.titulo) + '</span>'
     + (t.descripcion ? '<span class="sub">' + esc(t.descripcion) + '</span>' : '') + '<span class="sub">' + esc(respTexto(t.responsable_colaborador_id)) + '</span>'
     + (t.estado === 'libre' ? '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '')
-    + '<button class="btn ghost" data-a="sheet" data-v="turno" data-id="" data-tarea="' + esc(t.id) + '">Ya tiene turno: cargarlo</button></section>';
+    + '<button class="btn ghost" data-a="asist" data-v="Ya tiene turno: ' + esc(t.titulo) + '" data-tarea="' + esc(t.id) + '">Ya tiene turno: cargarlo</button></section>';
 }
 function renderTurnos() {
   const tabs = [['proximos', 'Próximos'], ['anteriores', 'Anteriores'], ['medicos', 'Médicos']];
@@ -806,7 +807,7 @@ function renderTurnos() {
         + '<span class="big">' + esc(nomMedico(m) || 'Médico') + '</span><span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ')) + '</span>' + (dirInst(pm.institucion_id) ? '<span class="sub">' + esc(dirInst(pm.institucion_id)) + '</span>' : '')
         + '<span class="sub">' + (m.telefono_institucional ? 'Teléfono: ' + esc(m.telefono_institucional) : 'Sin teléfono cargado') + '</span></button>';
     }).join('') : '<p class="empty">Todavía no hay médicos. Se agregan solos cuando contás una consulta, o a mano.</p>';
-    return h + '<button class="dashed" data-a="sheet" data-v="medicoNuevo">+ Agregar un médico</button>';
+    return h + '<button class="dashed" data-a="asist" data-v="Quiero agregar un médico">+ Agregar un médico</button>';
   }
   if (S.turnosTab === 'anteriores') {
     const sc = sinContar(); const re = realizados();
@@ -816,7 +817,7 @@ function renderTurnos() {
   const ap = aPedir(); const pr = proximos();
   if (ap.length) h += '<span class="h2" style="color:var(--warn-ink)">Falta pedir</span>' + ap.map(aPedirCard).join('');
   h += '<span class="h2">Turnos pedidos</span>' + (pr.length ? pr.map(eventoCard).join('') : '<p class="empty">No hay turnos próximos.</p>');
-  return h + '<button class="dashed" data-a="sheet" data-v="turno">+ Cargar un turno</button>';
+  return h + '<button class="dashed" data-a="asist" data-v="Quiero cargar un turno">+ Cargar un turno</button>';
 }
 
 // ---------- tareas del día ----------
@@ -830,7 +831,7 @@ function renderTareas() {
   if (S.mine) ped = ped.filter((t) => esMio(t.responsable_colaborador_id) || (!t.responsable_colaborador_id));
   if (ped.length) h += '<span class="h2">Turnos para pedir</span>' + ped.map((t) => '<div class="card acc c-blue"><span class="big">' + esc(t.titulo) + '</span>'
     + (t.descripcion ? '<span class="sub">' + esc(t.descripcion) + '</span>' : '') + '<span class="sub">' + esc([t.vence_at ? 'Pedirlo antes del ' + fechaLarga(fechaDe(t.vence_at)) : null, respTexto(t.responsable_colaborador_id)].filter(Boolean).join(' · ')) + '</span>'
-    + '<div class="row">' + (t.estado === 'libre' ? '<button class="btn dark small grow" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '') + '<button class="btn ghost small grow" data-a="sheet" data-v="turno" data-id="" data-tarea="' + esc(t.id) + '">Ya lo pedí</button></div></div>').join('')
+    + '<div class="row">' + (t.estado === 'libre' ? '<button class="btn dark small grow" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '') + '<button class="btn ghost small grow" data-a="asist" data-v="Ya pedí el turno" data-tarea="' + esc(t.id) + '">Ya lo pedí</button></div></div>').join('')
     + (oc.length ? '<span class="h2">Del día</span>' : '');
   h += oc.length ? oc.map((o) => {
     const t = o.t; const r = hechaOc(o); const key = regId(t.id, o.fp);
@@ -855,10 +856,11 @@ function renderTareas() {
   h += '<section class="card"><span class="h2">Cómo estuvo ' + (f === hoy() ? 'hoy' : 'ese día') + '</span>'
     + notas.map((n) => { const d = new Date(n.created_at); return '<div><span class="sub">' + esc(nombreColab(n.autor_colaborador_id) || 'Alguien') + (isNaN(d) ? '' : ' · ' + z2(d.getHours()) + ':' + z2(d.getMinutes())) + '</span><div>' + esc(n.texto) + '</div></div>'; }).join('')
     + '<textarea id="notaParte" rows="2" placeholder="Cómo durmió, si comió, cómo está de ánimo…"></textarea><button class="btn ghost" data-a="guardarNota">Guardar</button></section>';
-  return h + '<button class="dashed" data-a="sheet" data-v="tarea">+ Agregar una tarea</button>';
+  return h + '<button class="dashed" data-a="asist" data-v="Quiero agregar una tarea">+ Agregar una tarea</button>';
 }
 
 // ---------- compras y gastos ----------
+const ultimoGasto = (tareaId) => delPac('gastos').filter((g) => g.tarea_id === tareaId).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0] || null;
 function renderCompras() {
   let h = '<div class="row between"><span class="h1">Compras</span>' + (S.comprasTab === 'comprar' ? '<button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button>' : '') + '</div>'
     + '<div class="seg" role="group" aria-label="Compras"><button data-a="ctab" data-v="comprar" aria-pressed="' + (S.comprasTab === 'comprar') + '">Por comprar</button><button data-a="ctab" data-v="gastos" aria-pressed="' + (S.comprasTab === 'gastos') + '">Gastos</button></div>';
@@ -869,16 +871,17 @@ function renderCompras() {
     const trat = byId('tratamientos', t.origen_tratamiento_id);
     let x = '<div class="card' + (urg ? ' warn' : '') + '">' + (trat ? '<span class="tag" style="align-self:flex-start">Remedio que toma</span>' : '') + '<span class="big">' + esc(t.titulo) + '</span><span' + (urg ? ' style="font-weight:700;color:var(--warn-ink)"' : '') + '>' + esc(cuandoComprar(d)) + '</span>'
       + '<span class="sub">' + esc(['Cada ' + c.n + ' días', respTexto(t.responsable_colaborador_id)].join(' · ')) + '</span>'
+      + (ultimoGasto(t.id) ? '<span class="sub">Salió ' + esc(plata(ultimoGasto(t.id).monto)) + ' la última vez</span>' : '')
       + (c.ult ? '<span class="sub">Última compra: ' + esc(nombreColab(c.ult.registrado_por) || 'alguien') + ', ' + esc(fechaLarga(fechaDe(c.ult.registrado_at || c.ult.fecha_programada))) + '</span>' : '');
     if (S.onb.gastoDe && S.onb.gastoDe.tareaId === t.id) {
-      x += '<span class="h2">¿Cuánto salió? (si querés)</span><input type="number" id="gMonto" inputmode="decimal" min="0" placeholder="Ej.: 18500" data-fresh="1"><input type="text" id="gLugar" placeholder="Dónde (opcional)" data-fresh="1">'
+      const ug = ultimoGasto(t.id); x += '<span class="h2">¿Cuánto salió?</span><span class="sub">Queda en Gastos, a nombre de quien lo compró.</span><input type="number" id="gMonto" inputmode="decimal" min="0" placeholder="Ej.: 18500" value="' + (ug ? esc(ug.monto) : '') + '"><input type="text" id="gLugar" placeholder="Dónde (opcional)" data-fresh="1">'
         + '<div class="row"><button class="btn grow" data-a="gastoCompra" data-id="' + esc(t.id) + '">Anotar el gasto</button><button class="btn ghost" data-a="gastoNo">No anotar</button></div>';
     } else if (S.onb.comprando === t.id) {
       x += '<span class="h2">¿Quién lo compró?</span><div class="chips">' + colabs().map((cb) => '<button data-a="comprado" data-id="' + esc(t.id) + '" data-v="' + esc(cb.id) + '">' + esc(cb.nombre) + '</button>').join('') + '</div><button class="btn link" data-a="comprando" data-id="">Cancelar</button>';
     } else x += '<button class="btn dark" data-a="comprando" data-id="' + esc(t.id) + '">Ya lo compramos</button>';
     return x + '</div>';
   }).join('') : '<p class="empty">No hay compras que se repitan.</p>';
-  return h + '<button class="dashed" data-a="sheet" data-v="compra">+ Agregar una compra</button>';
+  return h + '<button class="dashed" data-a="asist" data-v="Quiero agregar una compra que se repite">+ Agregar una compra</button>';
 }
 function renderGastos() {
   const mes = hoy().slice(0, 7);
@@ -888,8 +891,8 @@ function renderGastos() {
   const por = {}; delMes.forEach((g) => { const k = g.pagado_por_colaborador_id || ''; por[k] = (por[k] || 0) + (Number(g.monto) || 0); });
   let h = '<section class="card"><span class="kicker">' + esc(cap(MESES[parseISO(hoy()).getMonth()])) + '</span><span class="h1">' + esc(plata(total)) + '</span>'
     + Object.entries(por).map(([k, v]) => '<span class="row between"><span>' + (k ? (esMio(k) ? 'Pagaste vos' : 'Pagó ' + esc(nombreColab(k) || 'alguien')) : 'Sin decir quién') + '</span><b>' + esc(plata(v)) + '</b></span>').join('') + '</section>';
-  h += gs.length ? gs.slice(0, 40).map((g) => '<div class="card"><span class="row between"><span class="big grow">' + esc(g.concepto) + '</span><b>' + esc(plata(g.monto)) + '</b></span><span class="sub">' + esc([CATEGORIAS[g.categoria] || g.categoria, g.lugar, g.pagado_por_colaborador_id ? 'pagó ' + (nombreColab(g.pagado_por_colaborador_id) || 'alguien') : null, fechaLarga(g.fecha)].filter(Boolean).join(' · ')) + '</span></div>').join('') : '<p class="empty">Todavía no hay gastos anotados.</p>';
-  return h + '<button class="dashed" data-a="sheet" data-v="gasto">+ Anotar un gasto</button>';
+  h += gs.length ? gs.slice(0, 40).map((g) => '<div class="card"><span class="row between"><span class="big grow">' + esc(g.concepto) + '</span><b>' + esc(plata(g.monto)) + '</b></span><span class="sub">' + esc([g.tarea_id ? 'Compra que se repite' : null, CATEGORIAS[g.categoria] || g.categoria, g.lugar, g.pagado_por_colaborador_id ? 'pagó ' + (nombreColab(g.pagado_por_colaborador_id) || 'alguien') : null, fechaLarga(g.fecha)].filter(Boolean).join(' · ')) + '</span></div>').join('') : '<p class="empty">Todavía no hay gastos anotados.</p>';
+  return h + '<button class="dashed" data-a="asist" data-v="Quiero anotar un gasto">+ Anotar un gasto</button>';
 }
 
 // ---------- cargar (chat) ----------
@@ -897,10 +900,10 @@ function newChat(eventoId) {
   const p = paciente(); const e = eventoId ? byId('eventos', eventoId) : null;
   S.chat = { eventoId: e ? e.id : null, phase: 'idle', msgs: [{ who: 'bot', text: e
     ? 'Contame cómo le fue a ' + p.nombre + ' en ' + tituloEvento(e) + ' (' + fechaLarga(fechaDe(e.fecha_hora)) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
-    : '¿Qué pasó con ' + p.nombre + '? Contalo con tus palabras: cómo le fue en el médico, un turno que le dieron, un remedio nuevo, un gasto o cómo está hoy. Yo lo ordeno y te pregunto lo que falte.' }], result: null, hist: [], pregunta: null, nPreg: 0, ctl: null };
+    : 'Hola, soy tu asistente. Contame lo que quieras cargar' + (esMiPerfil(p) ? '' : ' de ' + p.nombre) + ' —un turno, un remedio, una compra, un gasto o cómo está hoy— y lo ordeno. También podés preguntarme lo que necesites.' }], result: null, hist: [], pregunta: null, nPreg: 0, ctl: null };
   S.chat.hist.push({ de: 'nosune', texto: S.chat.msgs[0].text });
 }
-const ITEM_TIPOS = ['consulta', 'actualizar_turno', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
+const ITEM_TIPOS = ['ficha', 'cobertura', 'contacto', 'quitar', 'resultado', 'consulta', 'actualizar_turno', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
 function itemTexto(it) {
   const resp = (n) => (n && !/^nadie/i.test(n) ? 'Se encarga ' + n : 'Nadie se encarga todavía');
   switch (it.tipo) {
@@ -910,24 +913,25 @@ function itemTexto(it) {
     case 'estudio': return ['E', 'Estudio a hacer', it.nombre || 'Estudio', 'Hay que sacar turno · ' + resp(it.responsable)];
     case 'tratamiento': return ['R', it.reemplaza ? 'Cambio de remedio' : 'Remedio', [it.medicamento, it.dosis].filter(Boolean).join(' ') || 'Remedio', [it.frecuencia, (it.horas || []).join(' y '), it.reemplaza ? 'reemplaza a ' + it.reemplaza : null, resp(it.responsable)].filter(Boolean).join(' · ') + (it.comprar ? ' · Comprar cada ' + (it.cadaDias || 30) + ' días' : '')];
     case 'tarea': return ['D', TIPO_TAREA[it.tipoTarea] || 'Tarea', it.titulo || 'Tarea', [it.frecuencia === 'una_vez' ? 'Una vez' : it.frecuencia, it.hora, resp(it.responsable)].filter(Boolean).join(' · ')];
-    case 'compra': return ['$', 'Compra que se repite', it.titulo || 'Compra', 'Cada ' + (it.cadaDias || 30) + ' días · ' + resp(it.responsable)];
+    case 'compra': return ['$', 'Compra que se repite', it.titulo || 'Compra', ['Cada ' + (it.cadaDias || 30) + ' días', resp(it.responsable), it.yaComprado && Number(it.monto) > 0 ? 'Hoy: gasto de ' + plata(it.monto) + (it.pagadoPor ? ', pagó ' + it.pagadoPor : '') : Number(it.monto) > 0 ? 'Sale ' + plata(it.monto) : null].filter(Boolean).join(' · ')];
+    case 'ficha': return ['!', 'Datos de emergencia', [it.fecha_nacimiento ? 'Nació el ' + fechaLarga(it.fecha_nacimiento) : null, it.grupo_sanguineo ? 'Grupo ' + it.grupo_sanguineo : null, it.telefono ? 'Tel. ' + it.telefono : null].filter(Boolean).join(' · ') || 'Datos', ''];
+    case 'cobertura': return ['!', 'Cobertura', [it.entidad, it.plan].filter(Boolean).join(' · ') || 'Cobertura', it.nro_afiliado ? 'N.º ' + it.nro_afiliado : ''];
+    case 'contacto': return ['!', 'A quién llamar', it.nombre || '', [it.vinculo, it.telefono].filter(Boolean).join(' · ')];
+    case 'quitar': return ['×', 'Quitar', it.nombre || '', { condicion: 'Alergia o enfermedad', contacto: 'Contacto de emergencia', cobertura: 'Cobertura', tratamiento: 'Remedio que deja', compra: 'Compra que ya no se repite', tarea: 'Tarea que ya no va' }[it.que] || ''];
     case 'medico': return ['M', 'Médico', it.nombre || 'Médico', [it.especialidad, it.institucion, it.telefono].filter(Boolean).join(' · ')];
     case 'condicion': return ['!', it.tipoCondicion === 'alergia' ? 'Alergia' : it.tipoCondicion === 'enfermedad' ? 'Enfermedad' : 'Dato de salud', it.nombre || '', it.detalle || ''];
-    case 'gasto': return ['$', 'Gasto', (it.concepto || 'Gasto') + ' · ' + plata(it.monto), [CATEGORIAS[it.categoria], it.lugar, it.pagadoPor ? 'pagó ' + it.pagadoPor : null].filter(Boolean).join(' · ')];
+    case 'gasto': return ['$', it.compraDe ? 'Gasto de una compra' : 'Gasto', (it.concepto || 'Gasto') + ' · ' + plata(it.monto), [CATEGORIAS[it.categoria], it.lugar, it.pagadoPor ? 'pagó ' + it.pagadoPor : null].filter(Boolean).join(' · ')];
     case 'nota': return ['N', 'Cómo está', it.texto || '', ''];
     case 'resultado': return ['E', 'Resultado de estudio', it.nombre || 'Estudio', ['Ya está el resultado', it.fecha ? 'hecho el ' + fechaLarga(it.fecha) : null, it.institucion].filter(Boolean).join(' · ')];
     case 'actualizar_turno': { const e = byId('eventos', it.eventoId); return ['T', it.cancelado ? 'Turno cancelado' : (it.fecha || it.hora) ? 'Cambio de turno' : 'Suma al turno', e ? tituloEvento(e) + ' · ' + fechaLarga(fechaDe(e.fecha_hora)) : 'Un turno ya cargado', [it.cancelado ? 'Se cancela' : null, it.fecha ? 'Nueva fecha: ' + fechaLarga(it.fecha) + (it.hora ? ', ' + it.hora : '') : it.hora ? 'Nueva hora: ' + it.hora : null, it.motivo, it.indicaciones, it.acompanante ? 'Va con ' + it.acompanante : null].filter(Boolean).join(' · ')]; }
     default: return ['?', it.tipo, '', ''];
   }
 }
+const SUGERENCIAS = ['Cargar un turno', 'Le dieron un remedio nuevo', 'Anotar una compra o un gasto', '¿Qué hay pendiente esta semana?', '¿Cuándo es el próximo turno?', '¿Cuánto gastamos este mes?'];
 function renderCargar() {
   if (!S.chat) newChat(null);
-  const c = S.chat;
-  const modo = S.cargarModo || 'chat';
-  let h = '<div class="row between"><span class="h1">Cargar</span>' + (modo === 'chat' && c.msgs.length > 1 ? '<button class="iconbtn" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '</div>'
-    + '<div class="seg" role="group" aria-label="Cómo cargar"><button data-a="cmodo" data-v="chat" aria-pressed="' + (modo === 'chat') + '"><span class="row" style="justify-content:center;gap:6px">' + svg('mic', 20, 2.2) + 'Contarlo</span></button><button data-a="cmodo" data-v="mano" aria-pressed="' + (modo === 'mano') + '"><span class="row" style="justify-content:center;gap:6px">' + svg('pencil', 20, 2.2) + 'A mano</span></button></div>';
-  if (modo === 'mano') return h + '<span class="sub">Elegí qué querés cargar.</span>' + opcionesManual();
-  if (c.msgs.length === 1 && c.phase === 'idle') h += botonMail();
+  const c = S.chat; const nuevo = c.msgs.length === 1 && c.phase === 'idle';
+  let h = '<div class="row between"><span class="h1">Asistente</span>' + (!nuevo ? '<button class="iconbtn" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '</div>';
   h += '<div class="msgs">';
   c.msgs.forEach((m) => {
     if (m.who === 'found') h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + (it.asunto ? '<br><span class="hint">Del mail: ' + esc(it.asunto) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
@@ -935,10 +939,10 @@ function renderCargar() {
     else h += '<div class="bub ' + (m.who === 'me' ? 'me' : 'bot') + '">' + esc(m.text) + '</div>';
   });
   if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
-  return h + '</div>';
+  h += '</div>';
+  if (nuevo) h += '<span class="kicker">Probá con</span><div class="sugs">' + SUGERENCIAS.map((t) => '<button class="sug" data-a="sug" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' + botonMail();
+  return h;
 }
-const MANUAL = [['turno', 'cal', 'Un turno', 'Con fecha, o para pedirlo', 'c-blue'], ['tarea', 'check', 'Una tarea o un remedio', 'Todos los días, algunos días o una vez', 'c-teal'], ['compra', 'bag', 'Una compra que se repite', 'Remedios, pañales, insumos', 'c-amber'], ['gasto', 'money', 'Un gasto', 'Cuánto, en qué y quién pagó', 'c-amber'], ['medicoNuevo', 'steth', 'Un médico', 'Con su institución y teléfono', 'c-blue'], ['perfil', 'alert', 'Datos de emergencia', 'Alergias, coberturas y contactos', 'c-coral']];
-const opcionesManual = () => '<div class="tiles">' + MANUAL.map(([v, ic, t, d, c]) => '<button class="tile" data-a="sheet" data-v="' + v + '"><span class="ico ' + c + '">' + svg(ic, 24) + '</span><span class="grow"><b>' + t + '</b><span class="sub">' + d + '</span></span>' + svg('right', 22) + '</button>').join('') + '</div>';
 function renderComposer() {
   const c = S.chat || {}; let chips = '';
   if (c.phase === 'asking') {
@@ -951,7 +955,7 @@ function renderComposer() {
   }
   const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
-    + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá algo más' : 'Escribí o dictá con el micrófono del teclado') + '"' + (busy ? ' disabled' : '') + '></textarea>'
+    + '<div class="row"><textarea id="chatInput" rows="2" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá algo más' : 'Contame o preguntame algo') + '"' + (busy ? ' disabled' : '') + '></textarea>'
     + (c.phase === 'thinking' ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar"' + (busy ? ' disabled' : '') + '>' + svg('send', 22) + '</button>') + '</div>'
     + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
 }
@@ -961,13 +965,28 @@ function buildPrompt() {
   const meds = delPac('paciente_medicos').map((pm) => nomMedico(byId('medicos', pm.medico_id))).filter(Boolean);
   const trats = delPac('tratamientos').filter((t) => t.activo).map((t) => [t.medicamento, t.dosis].filter(Boolean).join(' '));
   const conv = c.hist.map((m) => (m.de === 'usuario' ? quien() : 'Nosune') + ': ' + m.texto).join('\n');
-  return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan. Conversás para cargar la información sin formularios: escuchás, armás lo que hay que guardar y preguntás de a una cosa por vez lo que falta, como lo haría una persona atenta.\n'
+  const fic = { nacimiento: p.fecha_nacimiento || null, grupo_sanguineo: p.grupo_sanguineo || null, telefono: p.telefono || null,
+    condiciones: delPac('condiciones').filter((x) => x.activa !== false).map((x) => x.tipo + ': ' + x.nombre),
+    coberturas: delPac('paciente_coberturas').filter((x) => x.vigente !== false).map((x) => { const pl = byId('planes', x.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return [en.nombre, pl.nombre, x.nro_afiliado ? 'N.º ' + x.nro_afiliado : null].filter(Boolean).join(' '); }),
+    contactos: delPac('contactos_emergencia').map((x) => [x.nombre, x.vinculo, x.telefono].filter(Boolean).join(' · ')) };
+  const tars = delPac('tareas').filter((t) => activa(t) && t.tipo !== 'comprar_retirar').slice(0, 30).map((t) => ({ titulo: t.titulo, tipo: t.tipo, cada: t.regla_recurrencia || 'una vez', vence: t.vence_at || null, responsable: nombreColab(t.responsable_colaborador_id) || 'nadie', estado: t.estado }));
+  const cmps = compras().map((x) => ({ titulo: x.t.titulo, cadaDias: x.n, proxima: x.prox, responsable: nombreColab(x.t.responsable_colaborador_id) || 'nadie', ultimoPrecio: (ultimoGasto(x.t.id) || {}).monto || null }));
+  const gts = delPac('gastos').filter((g) => String(g.fecha) >= addDays(hoy(), -90)).map((g) => ({ fecha: g.fecha, concepto: g.concepto, monto: g.monto, pago: nombreColab(g.pagado_por_colaborador_id) || null }));
+  const ests = delPac('estudios').map((x) => ({ nombre: x.nombre, estado: x.estado, fecha: x.fecha_realizado || null }));
+  const tor = c.tareaOrigen ? byId('tareas', c.tareaOrigen) : null;
+  return 'Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de una persona que cuidan. Hacés dos cosas: 1) cargás información conversando, sin formularios: escuchás, armás lo que hay que guardar y preguntás de a una cosa por vez lo que falta, como lo haría una persona atenta; 2) respondés preguntas sobre lo que ya está cargado.\n'
     + 'Hoy es ' + hoy() + ' (' + fechaLarga(hoy()) + ').\n'
     + 'Paciente: ' + nombrePac(p) + (esMiPerfil(p) ? ' (es quien escribe)' : '') + '.\n'
     + 'Quien escribe: ' + quien() + '. Personas que ayudan (posibles responsables o acompañantes): ' + (colabs().map((x) => x.nombre).join(', ') || 'ninguna cargada') + '.\n'
     + 'Médicos que ya tiene: ' + (meds.join(', ') || 'ninguno') + '.\n'
     + 'Remedios que toma hoy: ' + (trats.join(', ') || 'ninguno cargado') + '.\n'
     + 'Turnos cargados: ' + JSON.stringify(ev) + '\n'
+    + 'Datos de emergencia: ' + JSON.stringify(fic) + '\n'
+    + 'Estudios: ' + JSON.stringify(ests) + '\n'
+    + 'Tareas activas: ' + JSON.stringify(tars) + '\n'
+    + 'Compras que se repiten: ' + JSON.stringify(cmps) + '\n'
+    + 'Gastos de los últimos 90 días: ' + JSON.stringify(gts) + '\n'
+    + (tor ? 'La persona viene de la tarea "' + tor.titulo + '": el turno que cargue la completa. Preguntá la fecha y la hora del turno.\n' : '')
     + (c.eventoId ? 'La conversación es sobre cómo le fue en el turno con id "' + c.eventoId + '": usá ese id en "eventoAsociadoId" y armá un item "consulta".\n' : '')
     + '\nConversación hasta ahora (puede tener errores de dictado):\n---\n' + conv.slice(-8000) + '\n---\n\n'
     + 'Lo que ya armaste para guardar (borrador): ' + JSON.stringify(c.result ? c.result.items : []) + '\n\n'
@@ -979,10 +998,14 @@ function buildPrompt() {
     + ' {"tipo":"estudio","nombre":"","responsable":"quién saca el turno, nombre o null"},\n'
     + ' {"tipo":"tratamiento","medicamento":"","dosis":"","frecuencia":"como lo dijo el médico","horas":["HH:MM"],"hasta":"YYYY-MM-DD o null","reemplaza":"el remedio que deja o cambia, o null","responsable":"quién se lo da, nombre o null","comprar":true,"cadaDias":30,"responsableCompra":"nombre o null"},\n'
     + ' {"tipo":"tarea","titulo":"","tipoTarea":"tomar_control|actividad|tramite_prepaga|otra","frecuencia":"diaria|semanal|mensual|una_vez","dias":[0-6 solo si es semanal, 0=domingo],"diaMes":"número o null","fecha":"YYYY-MM-DD si es una_vez","hora":"HH:MM o null","hasta":"YYYY-MM-DD o null","responsable":"nombre o null"},\n'
-    + ' {"tipo":"compra","titulo":"","cadaDias":30,"responsable":"nombre o null"},\n'
+    + ' {"tipo":"compra","titulo":"","cadaDias":30,"responsable":"nombre o null","monto":"cuánto sale, número o null","yaComprado":true o false,"pagadoPor":"nombre o null","categoria":"remedios|cuidado|otro"},\n'
+    + ' {"tipo":"ficha","fecha_nacimiento":"YYYY-MM-DD o null","grupo_sanguineo":"0+|0-|A+|A-|B+|B-|AB+|AB- o null","telefono":"o null"},\n'
+    + ' {"tipo":"cobertura","entidad":"obra social o prepaga","plan":"o null","nro_afiliado":"o null"},\n'
+    + ' {"tipo":"contacto","nombre":"","vinculo":"o null","telefono":""},\n'
+    + ' {"tipo":"quitar","que":"condicion|contacto|cobertura|tratamiento|compra|tarea","nombre":"cómo figura en los datos"},\n'
     + ' {"tipo":"medico","nombre":"","especialidad":"","institucion":"","telefono":""},\n'
     + ' {"tipo":"condicion","tipoCondicion":"alergia|enfermedad|otra","nombre":"","detalle":""},\n'
-    + ' {"tipo":"gasto","concepto":"","monto":0,"categoria":"remedios|consultas|estudios|cuidado|traslados|otro","lugar":"","pagadoPor":"nombre o null","fecha":"YYYY-MM-DD"},\n'
+    + ' {"tipo":"gasto","concepto":"","monto":0,"categoria":"remedios|consultas|estudios|cuidado|traslados|otro","lugar":"","pagadoPor":"nombre o null","fecha":"YYYY-MM-DD","compraDe":"título de una compra que se repite de la lista, o null"},\n'
     + ' {"tipo":"actualizar_turno","eventoId":"id de un turno de la lista","motivo":"por qué va, o null","indicaciones":"o null","acompanante":"nombre o null"},\n'
     + ' {"tipo":"nota","texto":"cómo está la persona, en tercera persona: síntomas, sueño, comida, ánimo"}\n'
     + '],\n"pregunta":{"opciones":["opción corta 1","opción corta 2"],"valores":["solo si la respuesta es un id: el id de cada opción, en el mismo orden"]} o null,\n"listo":true o false}\n\n'
@@ -1003,6 +1026,13 @@ function buildPrompt() {
     + '- "nota" es solo para cómo está la persona (síntomas, ánimo, sueño). No cambies su texto salvo que la persona lo corrija.\n'
     + '- Fechas en formato YYYY-MM-DD: resolvé "mañana", "el martes", "en tres meses" a partir de hoy. "dias" van del 0 (domingo) al 6 (sábado).\n'
     + '- Un médico nuevo que no está en la lista va también como item "medico".\n'
+    + 'Compras y gastos (van juntos):\n'
+    + '- Algo que se compra o se paga cada tanto (pañales, un remedio, la cuidadora, la prepaga) es UN solo item "compra": preguntá cada cuánto, quién se encarga y cuánto sale. Si ya lo compraron o pagaron ahora, "yaComprado": true con "monto" y "pagadoPor": así queda también el gasto. No lo repitas como "gasto".\n'
+    + '- Si cuentan un gasto de algo que ya está en "Compras que se repiten", usá "gasto" con "compraDe" igual al título de esa compra.\n'
+    + '- Si cuentan un gasto suelto, preguntá si se repite. Si se repite, es "compra"; si no, es "gasto".\n'
+    + 'Preguntas:\n'
+    + '- Si la persona pregunta algo (cuándo es un turno, qué remedios toma, quién se encarga de algo, cuánto se gastó, qué falta hacer), respondé en "respuesta" con los datos de arriba: corto, concreto y con fechas legibles ("el martes 16 a las 10:30"). Si el dato no está cargado, decilo y ofrecé cargarlo. En ese caso dejá "items" como estaban, "pregunta": null y "listo": false.\n'
+    + '- Para borrar o dar de baja algo (un remedio que deja, una alergia mal cargada, una compra que ya no se hace), usá "quitar".\n'
     + '- Escribí en español rioplatense, con voseo, frases cortas y simples, con calidez y sin vueltas.';
 }
 const MAX_PREGUNTAS = 12;
@@ -1014,7 +1044,7 @@ async function enviar(texto, valor) {
   c.msgs.push({ who: 'me', text: texto });
   c.hist.push({ de: 'usuario', texto: texto + (valor ? ' [id: ' + valor + ']' : '') });
   c.texto = c.hist.filter((m) => m.de === 'usuario').map((m) => m.texto).join('\n');
-  if (!S.sample) { c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Usá "A mano".' }); c.phase = 'error'; clearInput(); render(); return; }
+  if (!S.sample) { c.msgs.push({ who: 'bot', text: 'En esta vista no puedo usar a Claude para entender el mensaje. Abrí Nosune desde la app de Claude.' }); c.phase = 'error'; clearInput(); render(); return; }
   c.phase = 'thinking'; clearInput(); render(); scrollEnd();
   const ctl = new AbortController(); c.ctl = ctl;
   try {
@@ -1034,7 +1064,7 @@ async function enviar(texto, valor) {
     if (S.chat !== c) return;
     const code = e && e.code;
     if (code === 'cancelled') { c.msgs.push({ who: 'bot', text: 'Listo, lo dejé ahí.' }); c.phase = c.result ? 'asking' : 'idle'; }
-    else if (['not_granted', 'sampling_disabled', 'capability_disabled', 'capability_removed', 'not_declared'].includes(code)) { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Podés cargarlo a mano.' }); c.phase = 'error'; }
+    else if (['not_granted', 'sampling_disabled', 'capability_disabled', 'capability_removed', 'not_declared'].includes(code)) { S.sample = null; c.msgs.push({ who: 'bot', text: 'No tengo permiso para usar a Claude en esta vista. Revisá los permisos de la app.' }); c.phase = 'error'; }
     else if (code === 'rate_limited') { c.msgs.push({ who: 'bot', text: 'Estoy con muchos pedidos. Probá de nuevo en un rato.' }); c.phase = c.result ? 'asking' : 'error'; }
     else { c.msgs.push({ who: 'bot', text: 'No pude entender bien. ¿Me lo contás de nuevo con otras palabras?' }); c.phase = c.result ? 'asking' : 'error'; }
   }
@@ -1073,9 +1103,13 @@ async function guardarItem(it, ctx) {
       const espId = it.tipoEvento === 'estudio' ? null : await asegurar('especialidades', it.especialidad);
       const instId = await asegurarInst(it.institucion);
       const medId = await asegurarMedico(it.medico, { especialidad_id: espId, institucion_id: instId });
-      let estId = null;
-      if (it.tipoEvento === 'estudio') { const e = await add('estudios', { ...P, nombre: it.especialidad || 'Estudio', estado: 'agendado', evento_pedido_id: ctx.eventoId || null, medico_solicitante_id: null, fecha_realizado: null, carga_id: ctx.cargaId }); estId = e ? e.id : null; }
-      return crearEvento({ tipo: ['consulta', 'estudio', 'sesion', 'otro'].includes(it.tipoEvento) ? it.tipoEvento : 'consulta', fecha_hora: fh(it.fecha, horaOk(it.hora)), medico_id: medId, especialidad_id: espId, institucion_id: instId, acompanante: await colabId(it.acompanante), motivo: it.motivo, indicaciones: it.indicaciones, estudio_id: estId, carga_id: ctx.cargaId });
+      let estId = null; const tarE = ctx.tareaOrigen ? byId('tareas', ctx.tareaOrigen) : null;
+      if (it.tipoEvento === 'estudio' && !(tarE && tarE.estudio_id)) { const e = await add('estudios', { ...P, nombre: it.especialidad || 'Estudio', estado: 'agendado', evento_pedido_id: ctx.eventoId || null, medico_solicitante_id: null, fecha_realizado: null, carga_id: ctx.cargaId }); estId = e ? e.id : null; }
+      const tar = ctx.tareaOrigen ? byId('tareas', ctx.tareaOrigen) : null;
+      if (tar && tar.estudio_id && !estId) { estId = tar.estudio_id; await upd('estudios', estId, { estado: 'agendado' }); }
+      const evn = await crearEvento({ tipo: ['consulta', 'estudio', 'sesion', 'otro'].includes(it.tipoEvento) ? it.tipoEvento : (tar && tar.estudio_id ? 'estudio' : 'consulta'), origen_tarea_id: tar ? tar.id : null, fecha_hora: fh(it.fecha, horaOk(it.hora)), medico_id: medId, especialidad_id: espId, institucion_id: instId, acompanante: await colabId(it.acompanante), motivo: it.motivo, indicaciones: it.indicaciones, estudio_id: estId, carga_id: ctx.cargaId });
+      if (evn && tar) await upd('tareas', tar.id, { estado: 'hecha', completada_por: await yoId(), completada_at: new Date().toISOString() });
+      return evn;
     }
     case 'sacar_turno': {
       const espId = await asegurar('especialidades', it.especialidad); const medId = await asegurarMedico(it.medico, { especialidad_id: espId });
@@ -1112,8 +1146,48 @@ async function guardarItem(it, ctx) {
       return crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr === 'semanal' && !dias.length ? 'diaria' : fr, dias, diaMes: Number(it.diaMes) || parseISO(f).getDate(), horas: h ? [h] : [] }), recurrencia_desde: f, recurrencia_hasta: validDate(it.hasta) ? it.hasta : null });
     }
     case 'compra': {
-      const n = Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30;
-      return crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: it.titulo || 'Compra', regla_recurrencia: regla({ freq: 'diaria', cada: n }), recurrencia_desde: f, responsable_colaborador_id: await colabId(it.responsable), origen_carga_id: ctx.cargaId });
+      const n = Number(it.cadaDias) > 0 ? Number(it.cadaDias) : 30; const m = Number(it.monto);
+      const t = await crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: it.titulo || 'Compra', regla_recurrencia: regla({ freq: 'diaria', cada: n }), recurrencia_desde: f, responsable_colaborador_id: await colabId(it.responsable), origen_carga_id: ctx.cargaId });
+      if (t && it.yaComprado) {
+        const por = (await colabId(it.pagadoPor)) || (await yoId());
+        await put('tarea_registros', regId(t.id, f + 'T00:00'), { tarea_id: t.id, fecha_programada: f + 'T00:00', estado: 'hecha', registrado_por: por, registrado_at: new Date().toISOString(), nota: null });
+        if (m > 0) await add('gastos', { ...P, fecha: f, monto: m, moneda: 'ARS', categoria: CATEGORIAS[it.categoria] ? it.categoria : 'cuidado', concepto: it.titulo || 'Compra', lugar: it.lugar || null, pagado_por_colaborador_id: por, comprobante_documento_id: null, tarea_id: t.id, evento_id: null, carga_id: ctx.cargaId });
+      }
+      return t;
+    }
+    case 'ficha': {
+      const o = {}; if (validDate(it.fecha_nacimiento)) o.fecha_nacimiento = it.fecha_nacimiento; if (GRUPOS[it.grupo_sanguineo]) o.grupo_sanguineo = it.grupo_sanguineo; if (it.telefono) o.telefono = it.telefono;
+      return Object.keys(o).length ? upd('pacientes', p.id, o) : null;
+    }
+    case 'cobertura': {
+      if (!it.entidad) return null;
+      const ent = await asegurar('entidades_cobertura', it.entidad, { tipo: /pami/i.test(it.entidad) ? 'pami' : 'otra', codigo_sss: null }); const pn = it.plan || 'Sin plan';
+      const plan = S.data.planes.find((x) => x.entidad_id === ent && norm(x.nombre) === norm(pn)) || await add('planes', { entidad_id: ent, nombre: pn });
+      if (!plan) return null;
+      const ya = delPac('paciente_coberturas').find((x) => x.plan_id === plan.id && x.vigente !== false);
+      if (ya) return it.nro_afiliado ? upd('paciente_coberturas', ya.id, { nro_afiliado: it.nro_afiliado }) : true;
+      return add('paciente_coberturas', { ...P, plan_id: plan.id, nro_afiliado: it.nro_afiliado || null, es_principal: !delPac('paciente_coberturas').some((x) => x.es_principal && x.vigente !== false), vigente: true });
+    }
+    case 'contacto': {
+      if (!it.nombre || !it.telefono) return null;
+      const ya = delPac('contactos_emergencia').find((x) => norm(x.nombre) === norm(it.nombre));
+      if (ya) return upd('contactos_emergencia', ya.id, { telefono: it.telefono, vinculo: it.vinculo || ya.vinculo || null });
+      const cb = colabs().find((x) => norm(x.nombre) === norm(it.nombre));
+      return add('contactos_emergencia', { ...P, colaborador_id: cb ? cb.id : null, nombre: it.nombre, vinculo: it.vinculo || null, telefono: it.telefono, nota: null, orden: delPac('contactos_emergencia').length + 1 });
+    }
+    case 'quitar': {
+      const igual = (a) => it.nombre && (norm(a).includes(norm(it.nombre)) || norm(it.nombre).includes(norm(a)));
+      if (it.que === 'condicion') { const x = delPac('condiciones').find((c) => c.activa !== false && igual(c.nombre)); return x ? upd('condiciones', x.id, { activa: false }) : null; }
+      if (it.que === 'contacto') { const x = delPac('contactos_emergencia').find((c) => igual(c.nombre)); return x ? del('contactos_emergencia', x.id).then(() => true) : null; }
+      if (it.que === 'cobertura') { const x = delPac('paciente_coberturas').find((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return c.vigente !== false && igual(en.nombre || ''); }); return x ? upd('paciente_coberturas', x.id, { vigente: false }) : null; }
+      if (it.que === 'tratamiento') {
+        const x = delPac('tratamientos').find((t) => t.activo && igual(t.medicamento)); if (!x) return null;
+        await upd('tratamientos', x.id, { activo: false, fecha_fin: f });
+        for (const t of delPac('tareas').filter((y) => y.origen_tratamiento_id === x.id && activa(y))) await upd('tareas', t.id, { estado: 'hecha', recurrencia_hasta: addDays(f, -1), completada_por: await yoId(), completada_at: new Date().toISOString() });
+        return true;
+      }
+      if (it.que === 'compra' || it.que === 'tarea') { const x = delPac('tareas').find((t) => activa(t) && (it.que === 'compra' ? t.tipo === 'comprar_retirar' : t.tipo !== 'comprar_retirar') && igual(t.titulo)); return x ? upd('tareas', x.id, { estado: 'hecha', recurrencia_hasta: addDays(f, -1), completada_por: await yoId(), completada_at: new Date().toISOString() }) : null; }
+      return null;
     }
     case 'medico': return asegurarMedico(it.nombre, { especialidad: it.especialidad, institucion: it.institucion, telefono: it.telefono });
     case 'condicion': {
@@ -1123,6 +1197,12 @@ async function guardarItem(it, ctx) {
     }
     case 'gasto': {
       const m = Number(it.monto); if (!(m > 0)) return null;
+      const cmp = it.compraDe ? delPac('tareas').find((t) => t.tipo === 'comprar_retirar' && activa(t) && (norm(t.titulo).includes(norm(it.compraDe)) || norm(it.compraDe).includes(norm(t.titulo)))) : null;
+      if (cmp) {
+        const fe = validDate(it.fecha) ? it.fecha : f; const por = (await colabId(it.pagadoPor)) || (await yoId());
+        await put('tarea_registros', regId(cmp.id, fe + 'T00:00'), { tarea_id: cmp.id, fecha_programada: fe + 'T00:00', estado: 'hecha', registrado_por: por, registrado_at: new Date().toISOString(), nota: null });
+        return add('gastos', { ...P, fecha: fe, monto: m, moneda: 'ARS', categoria: CATEGORIAS[it.categoria] ? it.categoria : 'cuidado', concepto: cmp.titulo, lugar: it.lugar || null, pagado_por_colaborador_id: por, comprobante_documento_id: null, tarea_id: cmp.id, evento_id: null, carga_id: ctx.cargaId });
+      }
       return add('gastos', { ...P, fecha: validDate(it.fecha) ? it.fecha : f, monto: m, moneda: 'ARS', categoria: CATEGORIAS[it.categoria] ? it.categoria : 'otro', concepto: it.concepto || 'Gasto', lugar: it.lugar || null, pagado_por_colaborador_id: await colabId(it.pagadoPor), comprobante_documento_id: null, tarea_id: null, evento_id: ctx.eventoId || null, carga_id: ctx.cargaId });
     }
     case 'resultado': {
@@ -1162,7 +1242,7 @@ async function buscarEnMail() {
   const p = paciente(); if (!p) return;
   if (!S.mcp) { toast('Para buscar en el mail, abrí Nosune desde la app de Claude con Gmail conectado.'); return; }
   if (!S.sample) { toast('Para leer los mails hace falta el permiso de inteligencia artificial.'); return; }
-  S.sheet = null; S.stack = []; S.cargarModo = 'chat'; newChat(null);
+  S.sheet = null; S.stack = []; newChat(null);
   const c = S.chat; c.origen = 'mail'; c.mails = [];
   c.msgs = [{ who: 'bot', text: 'Busco en tu mail turnos y estudios' + (esMiPerfil(p) ? ' tuyos' : ' de ' + p.nombre) + ' de los últimos 6 meses…' }];
   c.hist = [{ de: 'nosune', texto: c.msgs[0].text }];
@@ -1219,12 +1299,12 @@ async function guardarTodo() {
   const mail = c.origen === 'mail';
   const cargaId = await nuevaCarga(evId ? 'relato_turno' : 'novedad', mail ? 'mail' : 'texto', mail ? 'Del mail: ' + (c.mails || []).map((m) => m.asunto).join(' · ') : c.texto, { evento_id: evId, preguntas: mail ? { mails: c.mails || [], chat: c.hist } : c.hist });
   if (!cargaId) { c.phase = 'review'; c.msgs.push({ who: 'bot', text: 'No pude guardar. Probá de nuevo.' }); render(); return; }
-  const ctx = { cargaId, eventoId: evId, medicoId: null };
+  const ctx = { cargaId, eventoId: evId, medicoId: null, tareaOrigen: c.tareaOrigen || null };
   const orden = c.result.items.slice().sort((a, b) => (a.tipo === 'consulta' ? -1 : 0) - (b.tipo === 'consulta' ? -1 : 0));
   let ok = 0;
   for (const it of orden) { try { if (await guardarItem(it, ctx)) ok++; } catch (e) { /* sigue con el resto */ } }
   const n = orden.length; c.phase = 'done';
-  c.msgs.push({ who: 'done', text: ok === n ? 'Listo. Guardé ' + n + (n === 1 ? ' cosa.' : ' cosas.') + ' Le avisamos a cada responsable.' + (c.pendientes && c.pendientes.length ? ' Quedó para más tarde: ' + c.pendientes.join(' ') : '') : 'Guardé ' + ok + ' de ' + n + '. Lo que falló lo podés cargar a mano.' });
+  c.msgs.push({ who: 'done', text: ok === n ? 'Listo. Guardé ' + n + (n === 1 ? ' cosa.' : ' cosas.') + ' Le avisamos a cada responsable.' + (c.pendientes && c.pendientes.length ? ' Quedó para más tarde: ' + c.pendientes.join(' ') : '') : 'Guardé ' + ok + ' de ' + n + '. Lo que falló contámelo de nuevo.' });
   render(); scrollEnd();
 }
 function clearInput() { const el = document.getElementById('chatInput'); if (el) { el.value = ''; el.dataset.fresh = '1'; } }
@@ -1254,22 +1334,7 @@ function sheetFicha() {
     + fila('Cobertura', cobs.length ? cobs.map((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return esc([en.nombre, pl.nombre && pl.nombre !== 'Sin plan' ? 'plan ' + pl.nombre : null].filter(Boolean).join(' · ')) + (c.nro_afiliado ? ' <span class="sub">· N.º ' + esc(c.nro_afiliado) + '</span>' : ''); }).join('<br>') : '<span class="sub">Nada cargado</span>') + '</section>';
   h += '<span class="h2">A quién llamar</span>' + (conts.length ? conts.map((c, i) => '<a class="btn' + (i ? ' ghost' : '') + '" style="justify-content:flex-start;min-height:64px" href="tel:' + esc(String(c.telefono || '').replace(/[^\d+]/g, '')) + '">' + svg('phone', 24) + '<span style="text-align:left">' + esc(c.nombre) + (c.vinculo ? ', ' + esc(c.vinculo) : '') + '<br><span style="font-weight:400;font-size:15px">' + esc([c.nota, c.telefono].filter(Boolean).join(' · ')) + '</span></span></a>').join('') : '<p class="empty">No hay contactos cargados.</p>')
     + (mcab ? '<a class="btn ghost" style="justify-content:flex-start;min-height:64px" href="tel:' + esc(String(mcab.telefono_institucional || '').replace(/[^\d+]/g, '')) + '">' + svg('phone', 24) + '<span style="text-align:left">' + esc(nomMedico(mcab)) + '<br><span style="font-weight:400;font-size:15px">Médico de cabecera' + (mcab.telefono_institucional ? ' · ' + esc(mcab.telefono_institucional) : '') + '</span></span></a>' : '');
-  return h + '<button class="btn ghost" data-a="sheet" data-v="perfil" data-back="ficha">Editar estos datos</button>';
-}
-function sheetPerfil() {
-  const p = paciente();
-  let h = sheetHead('Datos de ' + p.nombre, true)
-    + '<div class="card"><span class="h2">Datos básicos</span>' + inp('pNom', 'Nombre', p.nombre) + inp('pApe', 'Apellido', p.apellido) + inp('pNac', 'Fecha de nacimiento', p.fecha_nacimiento, 'date') + inp('pGrupo', 'Grupo sanguíneo', p.grupo_sanguineo, 'text', 'Ej.: 0+') + inp('pTel', 'Su celular (si usa)', p.telefono, 'tel') + '<button class="btn" data-a="guardarPaciente">Guardar</button></div>';
-  const conds = delPac('condiciones');
-  h += '<div class="card"><span class="h2">Alergias y enfermedades</span>' + conds.map((c) => '<div class="row between"><span>' + esc((c.tipo === 'alergia' ? 'Alergia: ' : '') + c.nombre) + (c.detalle ? ' <span class="sub">(' + esc(c.detalle) + ')</span>' : '') + '</span><button class="btn small ghost" data-a="borrar" data-col="condiciones" data-id="' + esc(c.id) + '">Quitar</button></div>').join('')
-    + '<label class="f">Tipo' + sel('cTipo', { alergia: 'Alergia', enfermedad: 'Enfermedad', otra: 'Otro dato (marcapasos, audífonos…)' }, 'alergia') + '</label>' + inp('cNom', 'Qué', '', 'text', 'Ej.: Penicilina') + inp('cDet', 'Detalle (opcional)', '', 'text', 'Ej.: le da urticaria') + '<button class="btn ghost" data-a="nuevaCond">Agregar</button></div>';
-  const cobs = delPac('paciente_coberturas');
-  h += '<div class="card"><span class="h2">Coberturas</span>' + cobs.map((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return '<div class="row between"><span>' + esc([en.nombre, pl.nombre].filter(Boolean).join(' · ')) + (c.es_principal ? ' <span class="tag">Principal</span>' : '') + '</span><button class="btn small ghost" data-a="borrar" data-col="paciente_coberturas" data-id="' + esc(c.id) + '">Quitar</button></div>'; }).join('')
-    + inp('cobEnt', 'Nombre', '', 'text', 'Ej.: PAMI, OSDE') + '<label class="f">Tipo' + sel('cobTipo', COBERTURAS, 'obra_social') + '</label>' + inp('cobPlan', 'Plan (opcional)', '', 'text', 'Ej.: 210') + inp('cobAfil', 'N.º de afiliado (opcional)', '') + '<button class="btn ghost" data-a="nuevaCob">Agregar</button></div>';
-  const conts = delPac('contactos_emergencia').slice().sort((a, b) => (a.orden || 9) - (b.orden || 9));
-  h += '<div class="card"><span class="h2">A quién llamar en una emergencia</span>' + conts.map((c) => '<div class="row between"><span>' + esc(c.nombre) + ' <span class="sub">' + esc(c.telefono || '') + '</span></span><button class="btn small ghost" data-a="borrar" data-col="contactos_emergencia" data-id="' + esc(c.id) + '">Quitar</button></div>').join('')
-    + inp('ctNom', 'Nombre', '', 'text', 'Ej.: Marta') + inp('ctVinc', 'Qué es', '', 'text', 'Ej.: vecina') + inp('ctTel', 'Teléfono', '', 'tel') + inp('ctNota', 'Nota (opcional)', '', 'text', 'Ej.: tiene llave') + '<button class="btn ghost" data-a="nuevoContacto">Agregar</button></div>';
-  return h;
+  return h + '<button class="btn ghost" data-a="asist" data-v="Quiero actualizar los datos de emergencia">' + svg('spark', 20, 2.2) + ' Actualizar con el asistente</button>';
 }
 function sheetEvento(e) {
   const med = byId('medicos', e.medico_id); const f = fechaDe(e.fecha_hora);
@@ -1291,42 +1356,6 @@ function sheetEvento(e) {
   if (e.estado === 'agendado') h += '<label class="f">¿Quién acompaña?' + colabSelect('evAcomp', e.acompanante_colaborador_id, 'Nadie todavía') + '</label><button class="btn ghost" data-a="guardarAcomp" data-id="' + esc(e.id) + '">Guardar quién acompaña</button>'
     + (S.confirm === 'cancelar' ? '<div class="card warn"><span>¿Cancelar este turno?</span><div class="row"><button class="btn dark" data-a="cancelarEvento" data-id="' + esc(e.id) + '">Sí, cancelar</button><button class="btn ghost" data-a="confirm" data-v="">No</button></div></div>' : '<button class="btn link" data-a="confirm" data-v="cancelar">Cancelar el turno</button>');
   return h;
-}
-function sheetTurno(s) {
-  const t = s.tarea ? byId('tareas', s.tarea) : null; const est = t && t.estudio_id ? byId('estudios', t.estudio_id) : null;
-  const esp = t ? (est ? est.nombre : nomEsp(t.especialidad_id) || '') : ''; const med = t ? nomMedico(byId('medicos', t.medico_id)) || '' : '';
-  return sheetHead(t ? 'Cargar el turno' : 'Cargar un turno')
-    + (t ? '<span class="sub">Para: ' + esc(t.titulo) + '. Al guardarlo, esa tarea queda hecha.</span>' : '')
-    + '<label class="f">¿Qué es?' + sel('tTipo', { consulta: 'Una consulta', estudio: 'Un estudio', sesion: 'Una sesión (kinesio, quimio…)', otro: 'Otra cosa' }, est ? 'estudio' : 'consulta') + '</label>'
-    + inp('tEsp', 'Especialidad o estudio', esp, 'text', 'Ej.: Cardiología') + inp('tMed', 'Médico (opcional)', med, 'text', 'Ej.: Dra. Paula Ríos', 'dlMed') + inp('tInst', 'Institución (opcional)', '', 'text', 'Ej.: Sanatorio Otamendi', 'dlInst') + inp('tDir', 'Dirección (opcional)', '') + listaMedicos() + listaInst()
-    + '<div class="row"><label class="f grow">Fecha<input type="date" id="tFecha" data-fresh="1"></label><label class="f grow">Hora<input type="time" id="tHora" data-fresh="1"></label></div>'
-    + (t ? '' : '<span class="hint">Si todavía no tiene fecha, dejala vacía: queda en "Falta pedir".</span>')
-    + inp('tMot', 'Motivo (opcional)', t ? t.descripcion : '', 'text', 'Ej.: por el dolor de rodilla') + inp('tInd', 'Qué hacer antes (opcional)', '', 'text', 'Ej.: ir en ayunas')
-    + (t ? '' : '<label class="f">Si falta pedirlo, ¿quién se encarga?' + colabSelect('tResp', yo() ? yo().id : '') + '</label>')
-    + '<label class="f">¿Quién acompaña?' + colabSelect('tAcomp', '', 'Nadie todavía') + '</label><button class="btn" data-a="guardarTurno">Guardar</button>';
-}
-const TIPO_TAREA_FORM = { dar_remedio: 'Remedio', sacar_turno: 'Pedir un turno', tomar_control: TIPO_TAREA.tomar_control, actividad: TIPO_TAREA.actividad, tramite_prepaga: TIPO_TAREA.tramite_prepaga, otra: TIPO_TAREA.otra };
-function sheetTarea() {
-  const dias = S.onb.dias || []; const fr = S.onb.freq || 'diaria'; const tt = S.onb.ttipo || 'dar_remedio';
-  const tipoSel = '<label class="f">¿Qué es?<select id="taTipo">' + Object.entries(TIPO_TAREA_FORM).map(([k, l]) => opt(k, l, tt)).join('') + '</select></label>';
-  if (tt === 'sacar_turno') {
-    return sheetHead('Agregar una tarea') + tipoSel
-      + inp('taEsp', '¿Con qué especialidad?', '', 'text', 'Ej.: Traumatología') + inp('taMed', 'Médico (opcional)', '', 'text', 'Ej.: Dr. Herrera', 'dlMed') + listaMedicos()
-      + inp('taMot', 'Motivo (opcional)', '', 'text', 'Ej.: por el dolor de rodilla')
-      + '<label class="f">¿Hasta cuándo hay que pedirlo? (opcional)<input type="date" id="taPara" min="' + hoy() + '"></label>'
-      + '<span class="hint">Queda en Tareas y en Turnos → Falta pedir. Cuando tenga fecha, cargás el turno desde ahí.</span>'
-      + '<label class="f">¿A quién le toca?' + colabSelect('taResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
-  }
-  return sheetHead('Agregar una tarea') + inp('taTit', '¿Qué hay que hacer?', '', 'text', 'Ej.: Enalapril 10 mg')
-    + tipoSel
-    + ((S.onb.ttipo || 'dar_remedio') === 'dar_remedio' ? inp('taDosis', 'Dosis (opcional)', '', 'text', 'Ej.: 10 mg, un comprimido') + '<span class="hint">Queda también en "Remedios que toma" de la ficha de emergencia.</span>' : '')
-    + '<label class="f">¿Cada cuánto?<select id="taFreq">' + opt('diaria', 'Todos los días', fr) + opt('semanal', 'Algunos días de la semana', fr) + opt('mensual', 'Una vez por mes', fr) + opt('una_vez', 'Una sola vez', fr) + '</select></label>'
-    + (fr === 'semanal' ? '<div class="days" role="group" aria-label="Días">' + DIAS_C.map((d, i) => '<button data-a="dia7" data-v="' + i + '" aria-pressed="' + dias.includes(i) + '">' + d + '</button>').join('') + '</div>' : '')
-    + (fr === 'mensual' ? '<label class="f">Día del mes<input type="number" id="taDiaMes" min="1" max="31" value="1"></label>' : '')
-    + (fr === 'una_vez' ? '<label class="f">Fecha<input type="date" id="taFecha" value="' + hoy() + '"></label>' : '')
-    + '<div class="row"><label class="f grow">Hora<input type="time" id="taHora"></label>' + (fr !== 'una_vez' ? '<label class="f grow">Otra hora (opcional)<input type="time" id="taHora2"></label>' : '') + '</div>'
-    + (fr !== 'una_vez' ? '<span class="sub" style="font-weight:600">¿Hasta cuándo?</span>' + choices('taFin', { no: 'Sigue siempre', si: 'Hasta una fecha' }, S.onb.fin || 'no') + (S.onb.fin === 'si' ? '<label class="f">Último día<input type="date" id="taHasta" min="' + addDays(hoy(), 1) + '"></label>' : '') : '')
-    + '<label class="f">¿A quién le toca?' + colabSelect('taResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
 }
 function renderSheet() {
   const s = S.sheet; let h = '<div class="wrap">'; const p = paciente();
@@ -1352,26 +1381,10 @@ function renderSheet() {
       + '<span class="hint">Usa el Gmail que tenés conectado en Claude. La primera vez Claude te pide permiso para que Nosune lo use.</span>'
       + '<button class="btn" data-a="permitirMail">Permitir y buscar</button>';
   } else if (s.v === 'ficha') h += sheetFicha();
-  else if (s.v === 'perfil') h += sheetPerfil();
   else if (s.v === 'evento') { const e = byId('eventos', s.id); h += e ? sheetEvento(e) : sheetHead('Turno') + '<p class="empty">Este turno ya no existe.</p>'; }
-  else if (s.v === 'turno') h += sheetTurno(s);
-  else if (s.v === 'tarea') h += sheetTarea();
   else if (s.v === 'asignar') {
     const t = byId('tareas', s.id);
     h += sheetHead('¿Quién se encarga?') + (t ? '<span class="big">' + esc(t.titulo) + '</span><label class="f">Persona' + colabSelect('asResp', t.responsable_colaborador_id) + '</label><button class="btn" data-a="guardarAsignar" data-id="' + esc(t.id) + '">Guardar</button>' : '<p class="empty">Esta tarea ya no existe.</p>');
-  } else if (s.v === 'compra') {
-    const trats = delPac('tratamientos').filter((t) => t.activo);
-    h += sheetHead('Agregar una compra') + inp('coItem', '¿Qué hay que comprar?', '', 'text', 'Ej.: Protectores descartables')
-      + (trats.length ? '<label class="f">¿Es uno de sus remedios?<select id="coTrat">' + opt('', 'No', '') + trats.map((t) => opt(t.id, [t.medicamento, t.dosis].filter(Boolean).join(' '), '')).join('') + '</select></label>' : '')
-      + '<label class="f">¿Cada cuántos días se compra?<input type="number" id="coCada" min="1" value="30"></label><label class="f">¿Cuándo toca la próxima compra?<input type="date" id="coDesde" value="' + hoy() + '"></label>'
-      + '<label class="f">¿Quién se encarga?' + colabSelect('coResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarCompra">Guardar</button>';
-  } else if (s.v === 'gasto') {
-    h += sheetHead('Anotar un gasto') + inp('gaCon', '¿En qué?', '', 'text', 'Ej.: Enalapril') + '<label class="f">¿Cuánto?<input type="number" id="gaMonto" inputmode="decimal" min="0"></label>'
-      + '<label class="f">Tipo de gasto' + sel('gaCat', CATEGORIAS, 'remedios') + '</label>' + inp('gaLugar', 'Dónde (opcional)', '', 'text', 'Ej.: Farmacia')
-      + '<label class="f">¿Quién pagó?' + colabSelect('gaPor', yo() ? yo().id : '', 'No sé') + '</label><label class="f">Fecha<input type="date" id="gaFecha" value="' + hoy() + '"></label><button class="btn" data-a="guardarGasto">Guardar</button>';
-  } else if (s.v === 'medicoNuevo') {
-    h += sheetHead('Agregar un médico') + inp('meNom', 'Nombre', '', 'text', 'Ej.: Dra. Paula Ríos', 'dlMed') + '<span class="hint">Si ya está en Nosune, elegilo de la lista y completamos el resto.</span>' + inp('meEsp', 'Especialidad', '') + inp('meInst', 'Institución', '', 'text', 'Ej.: Hospital Alemán', 'dlInst') + inp('meDir', 'Dirección', '', 'text', 'Ej.: Av. Pueyrredón 1640, piso 3') + inp('meTel', 'Teléfono de la secretaría', '', 'tel') + listaMedicos() + listaInst()
-      + '<label class="f">Nota de la familia (opcional)<textarea id="meNota" rows="2" placeholder="Ej.: prefiere recibir los estudios por email"></textarea></label><label class="row" style="font-weight:600"><input type="checkbox" id="meCab" style="width:28px;height:28px"> Es su médico de cabecera</label><button class="btn" data-a="guardarMedico">Guardar</button>';
   } else if (s.v === 'medico') {
     const pm = byId('paciente_medicos', s.id); const m = pm ? byId('medicos', pm.medico_id) || {} : {};
     h += sheetHead(nomMedico(m) || 'Médico') + (pm ? '<div class="card">' + (pm.es_cabecera ? '<span class="tag" style="align-self:flex-start">Médico de cabecera</span>' : '') + '<span>' + esc([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id)].filter(Boolean).join(' · ') || 'Sin especialidad ni lugar') + '</span>' + (dirInst(pm.institucion_id) ? '<span class="sub">' + esc(dirInst(pm.institucion_id)) + '</span>' : '') + '<span class="tag' + (m.estado_verificacion === 'verificado' ? '' : ' warn') + '">' + (m.estado_verificacion === 'verificado' ? 'Verificado por Nosune: lo pueden usar otras familias' : 'Sin verificar: solo lo ve tu familia') + '</span>'
@@ -1379,8 +1392,6 @@ function renderSheet() {
       + '<label class="f">Nota de la familia<textarea id="pmNota" rows="3" data-fresh="1">' + esc(pm.nota || '') + '</textarea></label><span class="hint">Solo la ve la familia. Los datos del médico son compartidos con otras familias.</span><button class="btn ghost" data-a="guardarNotaMed" data-id="' + esc(pm.id) + '">Guardar la nota</button>'
       + (pm.es_cabecera ? '' : '<button class="btn ghost" data-a="cabecera" data-id="' + esc(pm.id) + '">Es su médico de cabecera</button>')
       + (m.estado_verificacion === 'verificado' ? '' : '<div class="card soft"><span class="kicker">Solo para la prueba</span><span class="sub">En la app real lo verifica el equipo de Nosune con los registros públicos. Acá lo podés marcar a mano para probar que otra familia lo encuentre.</span><button class="btn ghost" data-a="verificarMedico" data-id="' + esc(m.id) + '">Marcar como verificado</button></div>') : '<p class="empty">Ya no está.</p>');
-  } else if (s.v === 'manual') {
-    h += sheetHead('Cargar a mano') + opcionesManual();
   }
   return h + '</div>';
 }
@@ -1526,7 +1537,7 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
   const f = hoy(); const p = paciente();
   switch (a) {
-    case 'sheet': if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; if (v === 'tarea') { S.onb.freq = 'diaria'; S.onb.dias = []; S.onb.ttipo = 'dar_remedio'; S.onb.fin = 'no'; } render(); toTop(); break;
+    case 'sheet': if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; render(); toTop(); break;
     case 'cerrar': case 'volver': S.sheet = S.stack.pop() || null; S.confirm = null; render(); toTop(); break;
     case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
     case 'login': S.sesion = true; LS.set('sesion', true); S.prueba = false; LS.set('prueba', false); S.usuario = ''; S.onb = {}; resolverSesion(); render(); toTop(); break;
@@ -1650,8 +1661,14 @@ document.addEventListener('click', async (ev) => {
       S.onb.gastoDe = null; toast('Gasto anotado.'); render(); break;
     }
     case 'gastoNo': S.onb.gastoDe = null; render(); break;
+    case 'sug': enviar(v); break;
+    case 'asist': {
+      const tar = b.dataset.tarea ? byId('tareas', b.dataset.tarea) : null;
+      S.sheet = null; S.stack = []; newChat(null); S.chat.tareaOrigen = tar ? tar.id : null;
+      if (location.hash !== '#cargar') location.hash = '#cargar'; S.view = 'cargar';
+      enviar(tar && v === 'Ya pedí el turno' ? 'Ya pedí el turno: ' + tar.titulo : v); break;
+    }
     case 'contar': S.sheet = null; newChat(id); S.view = 'cargar'; location.hash = '#cargar'; render(); break;
-    case 'cmodo': S.cargarModo = v; render(); toTop(); break;
     case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
     case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
     case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;
@@ -1664,116 +1681,12 @@ document.addEventListener('click', async (ev) => {
     case 'quitarMail': for (const c of S.data.consentimientos.filter((x) => x.usuario_id === S.usuario && x.tipo === 'lectura_mail' && !x.revocado_at)) await upd('consentimientos', c.id, { revocado_at: new Date().toISOString() }); toast('Listo: Nosune ya no lee tu mail.'); render(); break;
     case 'guardarAcomp': await upd('eventos', id, { acompanante_colaborador_id: val('evAcomp') || null }); toast('Guardado.'); break;
     case 'cancelarEvento': await upd('eventos', id, { estado: 'cancelado' }); S.sheet = null; S.confirm = null; toast('Turno cancelado.'); render(); break;
-    case 'guardarTurno': {
-      if (necesitaQuien()) break;
-      const tipo = val('tTipo') || 'consulta'; const que = val('tEsp'); if (!que) { toast('Escribí la especialidad o el estudio.'); break; }
-      const tarea = S.sheet.tarea ? byId('tareas', S.sheet.tarea) : null; const fecha = val('tFecha');
-      if (tarea && !fecha) { toast('Elegí la fecha del turno.'); break; }
-      const cid = await nuevaCarga('manual', 'formulario', 'Turno cargado a mano');
-      const espId = tipo === 'estudio' ? null : await asegurar('especialidades', que); const instId = await asegurarInstDir(val('tInst'), val('tDir'));
-      const medId = await asegurarMedico(val('tMed'), { especialidad_id: espId, institucion_id: instId, telefono: null });
-      if (!fecha) {
-        let estId = null;
-        if (tipo === 'estudio') { const e = await add('estudios', { paciente_id: p.id, nombre: que, estado: 'pedido', evento_pedido_id: null, medico_solicitante_id: null, fecha_realizado: null, carga_id: cid }); estId = e ? e.id : null; }
-        await crearTarea({ tipo: tipo === 'estudio' ? 'hacer_estudio' : 'sacar_turno', titulo: (tipo === 'estudio' ? 'Sacar turno para ' : 'Pedir turno con ') + que, descripcion: val('tMot'), responsable_colaborador_id: val('tResp') || null, especialidad_id: espId, medico_id: medId, estudio_id: estId, origen_carga_id: cid });
-        S.sheet = null; toast('Quedó en "Falta pedir".'); render(); break;
-      }
-      let estId = tarea && tarea.estudio_id ? tarea.estudio_id : null;
-      if (tipo === 'estudio' && !estId) { const e = await add('estudios', { paciente_id: p.id, nombre: que, estado: 'agendado', evento_pedido_id: null, medico_solicitante_id: null, fecha_realizado: null, carga_id: cid }); estId = e ? e.id : null; }
-      else if (estId) await upd('estudios', estId, { estado: 'agendado' });
-      const r = await crearEvento({ tipo, estado: 'agendado', fecha_hora: fh(fecha, val('tHora')), medico_id: medId, especialidad_id: espId || (tarea ? tarea.especialidad_id : null), institucion_id: instId, acompanante: val('tAcomp') || null, motivo: val('tMot'), indicaciones: val('tInd'), estudio_id: estId, origen_tarea_id: tarea ? tarea.id : null, carga_id: cid });
-      if (r && tarea) await upd('tareas', tarea.id, { estado: 'hecha', completada_por: await yoId(), completada_at: new Date().toISOString() });
-      if (r) { S.sheet = null; toast('Turno guardado.'); render(); }
-      break;
-    }
-    case 'dia7': { const i = Number(v); const d = S.onb.dias || []; S.onb.dias = d.includes(i) ? d.filter((x) => x !== i) : d.concat(i).sort(); render(); break; }
-    case 'guardarTarea': {
-      if (necesitaQuien()) break;
-      const fr = val('taFreq') || 'diaria'; const t = val('taTit'); const tipo = val('taTipo') || 'otra';
-      if (tipo === 'sacar_turno') {
-        const esp = val('taEsp'); const med = val('taMed'); if (!esp && !med) { toast('Escribí la especialidad o el médico.'); break; }
-        const cid = await nuevaCarga('manual', 'formulario', 'Tarea cargada a mano');
-        const espId = await asegurar('especialidades', esp); const medId = await asegurarMedico(med, { especialidad_id: espId });
-        const r = await crearTarea({ tipo: 'sacar_turno', modo: 'unica', titulo: 'Pedir turno con ' + (esp || med), descripcion: val('taMot') || null, vence_at: val('taPara') || null, responsable_colaborador_id: val('taResp') || null, especialidad_id: espId, medico_id: medId, origen_carga_id: cid });
-        if (r) { S.sheet = null; toast('Listo: quedó en Tareas y en Turnos → Falta pedir.'); render(); }
-        break;
-      }
-      if (!t) { toast('Escribí qué hay que hacer.'); break; }
-      if (fr === 'semanal' && !(S.onb.dias || []).length) { toast('Elegí al menos un día.'); break; }
-      const hasta = fr !== 'una_vez' && S.onb.fin === 'si' ? val('taHasta') : '';
-      if (S.onb.fin === 'si' && fr !== 'una_vez' && !hasta) { toast('Elegí el último día, o marcá "Sigue siempre".'); break; }
-      if (hasta && hasta <= f) { toast('La fecha de fin tiene que ser después de hoy.'); break; }
-      const cid = await nuevaCarga('manual', 'formulario', 'Tarea cargada a mano');
-      let trId = null;
-      if (tipo === 'dar_remedio') { const tr = await add('tratamientos', { paciente_id: p.id, tipo: 'medicacion', evento_id: null, medicamento: t, dosis: val('taDosis') || null, frecuencia: null, sesiones_total: null, motivo: null, fecha_inicio: f, fecha_fin: hasta || null, activo: true, reemplaza_tratamiento_id: null, carga_id: cid }); trId = tr ? tr.id : null; }
-      const horas = [val('taHora'), val('taHora2')].filter(Boolean);
-      const base = { tipo, titulo: t + (tipo === 'dar_remedio' && val('taDosis') ? ' ' + val('taDosis') : ''), responsable_colaborador_id: val('taResp') || null, origen_carga_id: cid, origen_tratamiento_id: trId };
-      const r = fr === 'una_vez'
-        ? await crearTarea({ ...base, modo: 'unica', vence_at: fh(val('taFecha') || f, val('taHora')) })
-        : await crearTarea({ ...base, modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, diaMes: parseInt(val('taDiaMes'), 10) || 1, horas }), recurrencia_desde: f, recurrencia_hasta: hasta || null });
-      if (trId && r) await upd('tratamientos', trId, { frecuencia: freqTexto(byId('tareas', r.id) || { modo: 'recurrente', regla_recurrencia: regla({ freq: fr, dias: S.onb.dias, horas }) }) });
-      if (r) { S.sheet = null; toast('Tarea guardada.'); render(); }
-      break;
-    }
-    case 'guardarCompra': {
-      if (necesitaQuien()) break;
-      const it = val('coItem'); const trId = val('coTrat') || null; const tr = byId('tratamientos', trId);
-      if (!it && !tr) { toast('Escribí qué hay que comprar.'); break; }
-      const cid = await nuevaCarga('manual', 'formulario', 'Compra cargada a mano');
-      const r = await crearTarea({ tipo: 'comprar_retirar', modo: 'recurrente', titulo: it || [tr.medicamento, tr.dosis].filter(Boolean).join(' '), regla_recurrencia: regla({ freq: 'diaria', cada: parseInt(val('coCada'), 10) || 30 }), recurrencia_desde: val('coDesde') || f, responsable_colaborador_id: val('coResp') || null, origen_tratamiento_id: trId, origen_carga_id: cid });
-      if (r) { S.sheet = null; toast('Compra guardada.'); render(); }
-      break;
-    }
-    case 'guardarGasto': {
-      if (necesitaQuien()) break;
-      const c = val('gaCon'); const m = parseFloat(val('gaMonto'));
-      if (!c || !(m > 0)) { toast('Escribí en qué y cuánto.'); break; }
-      const cid = await nuevaCarga('manual', 'formulario', 'Gasto cargado a mano');
-      const r = await add('gastos', { paciente_id: p.id, fecha: val('gaFecha') || f, monto: m, moneda: 'ARS', categoria: val('gaCat') || 'otro', concepto: c, lugar: val('gaLugar') || null, pagado_por_colaborador_id: val('gaPor') || null, comprobante_documento_id: null, tarea_id: null, evento_id: null, carga_id: cid });
-      if (r) { S.sheet = null; S.comprasTab = 'gastos'; toast('Gasto anotado.'); if (S.view !== 'compras') location.hash = '#compras'; render(); }
-      break;
-    }
-    case 'guardarMedico': {
-      const n = val('meNom'); if (!n) { toast('Escribí el nombre.'); break; }
-      if (delPac('paciente_medicos').some((pm) => norm(nomMedico(byId('medicos', pm.medico_id))) === norm(n))) { toast('Ese médico ya está en la lista.'); break; }
-      const cab = !!(document.getElementById('meCab') || {}).checked;
-      if (cab) for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
-      const mid = await asegurarMedico(n, { especialidad: val('meEsp'), institucion: val('meInst'), direccion: val('meDir'), telefono: val('meTel'), nota: val('meNota') || null, cabecera: cab });
-      if (mid) { S.sheet = null; S.turnosTab = 'medicos'; toast('Médico guardado.'); render(); }
-      break;
-    }
     case 'verificarMedico': { await upd('medicos', id, { estado_verificacion: 'verificado', fuente: 'nosune' }); const pm = S.data.paciente_medicos.find((x) => x.medico_id === id); if (pm && pm.institucion_id) await upd('instituciones', pm.institucion_id, { estado_verificacion: 'verificado' }); toast('Listo: ahora otras familias lo pueden usar.'); break; }
     case 'guardarNotaMed': await upd('paciente_medicos', id, { nota: val('pmNota') || null }); toast('Nota guardada.'); break;
     case 'cabecera': {
       for (const pm of delPac('paciente_medicos').filter((x) => x.es_cabecera && x.id !== id)) await upd('paciente_medicos', pm.id, { es_cabecera: false });
       await upd('paciente_medicos', id, { es_cabecera: true }); toast('Listo: es su médico de cabecera.'); break;
     }
-    case 'guardarPaciente': {
-      const n = val('pNom'); if (!n) { toast('El nombre no puede quedar vacío.'); break; }
-      await upd('pacientes', p.id, { nombre: n, apellido: val('pApe') || null, fecha_nacimiento: val('pNac') || null, grupo_sanguineo: val('pGrupo') || null, telefono: val('pTel') || null }); toast('Guardado.'); break;
-    }
-    case 'nuevaCond': {
-      const n = val('cNom'); if (!n) { toast('Escribí qué.'); break; }
-      const r = await add('condiciones', { paciente_id: p.id, tipo: val('cTipo') || 'otra', nombre: n, detalle: val('cDet') || null, carpeta_id: null, activa: true });
-      if (r) { ['cNom', 'cDet'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregado.'); }
-      break;
-    }
-    case 'nuevaCob': {
-      const n = val('cobEnt'); if (!n) { toast('Escribí el nombre de la cobertura.'); break; }
-      const ent = await asegurar('entidades_cobertura', n, { tipo: val('cobTipo') || 'otra', codigo_sss: null }); const pn = val('cobPlan') || 'Sin plan';
-      const plan = S.data.planes.find((x) => x.entidad_id === ent && norm(x.nombre) === norm(pn)) || await add('planes', { entidad_id: ent, nombre: pn });
-      if (!plan) break;
-      const prim = !delPac('paciente_coberturas').some((x) => x.es_principal);
-      await add('paciente_coberturas', { paciente_id: p.id, plan_id: plan.id, nro_afiliado: val('cobAfil') || null, es_principal: prim, vigente: true });
-      ['cobEnt', 'cobPlan', 'cobAfil'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregada.'); break;
-    }
-    case 'nuevoContacto': {
-      const n = val('ctNom'); const t = val('ctTel'); if (!n || !t) { toast('Escribí el nombre y el teléfono.'); break; }
-      const c = colabs().find((x) => norm(x.nombre) === norm(n));
-      await add('contactos_emergencia', { paciente_id: p.id, colaborador_id: c ? c.id : null, nombre: n, vinculo: val('ctVinc') || null, telefono: t, nota: val('ctNota') || null, orden: delPac('contactos_emergencia').length + 1 });
-      ['ctNom', 'ctVinc', 'ctTel', 'ctNota'].forEach((k) => { const el = document.getElementById(k); if (el) { el.value = ''; el.dataset.fresh = '1'; } }); toast('Agregado.'); break;
-    }
-    case 'borrar': await del(b.dataset.col, id); break;
     case 'confirm': S.confirm = v || null; render(); break;
     case 'borrarEjemplos': await borrarEjemplos(); break;
     case 'syncAhora': await sincronizar(true); break;
@@ -1795,9 +1708,6 @@ function autocompletar(el) {
 }
 document.addEventListener('change', (ev) => {
   autocompletar(ev.target);
-  if (ev.target.name === 'taFin') { S.onb.fin = ev.target.value; render(); }
-  if (ev.target.id === 'taFreq') { S.onb.freq = ev.target.value; S.onb.dias = []; render(); }
-  if (ev.target.id === 'taTipo') { S.onb.ttipo = ev.target.value; render(); }
 });
 document.addEventListener('keydown', (ev) => { if (ev.target.id === 'chatInput' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(ev.target.value); } });
 document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.dataset.fresh = ''; autocompletar(ev.target); });

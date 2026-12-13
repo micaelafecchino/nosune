@@ -215,6 +215,30 @@ textarea { resize: none; }
 .dots { display: flex; justify-content: center; gap: 7px; margin-top: -4px; }
 .dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: all .2s; }
 .dots i.on { background: var(--ink); width: 20px; }
+.sem { font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; gap: 12px; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+.sem.hoy { border: 2px solid var(--accent); }
+.sem.pas { opacity: .75; }
+.semd { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 13px; font-weight: 600; }
+.semd b { font-family: var(--display); font-size: 26px; color: var(--ink); line-height: 1.1; }
+.semi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.semf { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; min-width: 0; }
+.semf i { flex: none; width: 10px; height: 10px; border-radius: 99px; background: var(--c); }
+.semf.ok { color: var(--muted); text-decoration: line-through; }
+.semf.ok i { background: var(--line); }
+.semf .hr { flex: none; color: var(--muted); font-weight: 500; font-size: 14px; }
+.semf .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mesh { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.mesd { font: inherit; color: var(--ink); cursor: pointer; min-height: 70px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 3px; display: flex; flex-direction: column; gap: 3px; align-items: stretch; min-width: 0; }
+.mesd .n { font-size: 14px; font-weight: 700; text-align: left; padding-left: 2px; }
+.mesd i { display: block; height: 6px; border-radius: 3px; background: var(--c); }
+.mesd i.r, .leyenda i.r { background: repeating-linear-gradient(-45deg, var(--c) 0 3px, transparent 3px 6px); }
+.mesd .mas { font-size: 11px; font-weight: 700; color: var(--muted); }
+.mesd.fuera { opacity: .35; }
+.mesd.hoy { border: 2px solid var(--accent); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--muted); }
+.leyenda span { display: flex; align-items: center; gap: 6px; }
+.leyenda i { width: 18px; height: 6px; border-radius: 3px; background: var(--c); display: inline-block; }
 .blq { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 6px 16px 8px; box-shadow: 0 2px 10px rgba(23,20,43,.05); cursor: pointer; }
 .blq:active { transform: scale(.99); }
 .blqh { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px; font-weight: 700; font-size: 15px; color: var(--muted); }
@@ -393,7 +417,7 @@ const S = {
   data: Object.fromEntries(COLS.map((c) => [c, []])),
   loaded: new Set(), db: null, user: null, uid: null, sample: null, ready: false, noDb: false, dbError: null,
   view: 'inicio', fecha: hoy(), mine: false, turnosTab: 'proximos', comprasTab: 'comprar',
-  usuario: LS.get('usuario', ''), paciente: LS.get('paciente', ''), sesion: LS.get('sesion', false), prueba: LS.get('prueba', false), yo: null,
+  tvista: LS.get('tvista', 'dia'), usuario: LS.get('usuario', ''), paciente: LS.get('paciente', ''), sesion: LS.get('sesion', false), prueba: LS.get('prueba', false), yo: null,
   chat: null, sheet: null, stack: [], toastT: null, confirm: null, onb: {}, pend: {}
 };
 
@@ -920,7 +944,7 @@ function renderTurnos() {
 }
 
 // ---------- tareas del día ----------
-function renderTareas() {
+function renderTareasDia() {
   const f = S.fecha; let oc = ocurrencias(f); if (S.mine) oc = oc.filter((o) => esMio(o.t.responsable_colaborador_id));
   const rel = f === hoy() ? 'Hoy' : f === addDays(hoy(), 1) ? 'Mañana' : f === addDays(hoy(), -1) ? 'Ayer' : cap(DIAS[parseISO(f).getDay()]);
   let h = '<div class="row between"><span class="h1">Tareas</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>'
@@ -956,6 +980,59 @@ function renderTareas() {
     + notas.map((n) => { const d = new Date(n.created_at); return '<div><span class="sub">' + esc(nombreColab(n.autor_colaborador_id) || 'Alguien') + (isNaN(d) ? '' : ' · ' + z2(d.getHours()) + ':' + z2(d.getMinutes())) + '</span><div>' + esc(n.texto) + '</div></div>'; }).join('')
     + '<textarea id="notaParte" rows="2" placeholder="Cómo durmió, si comió, cómo está de ánimo…"></textarea><button class="btn ghost" data-a="guardarNota">Guardar</button></section>';
   return h + '<button class="dashed" data-a="asist" data-v="Quiero agregar una tarea">+ Agregar una tarea</button>';
+}
+
+// ---------- tareas: semana y mes ----------
+// Cada día junta turnos (azul), tareas del día (verde) y compras que vencen (ámbar).
+function diaInfo(f) {
+  let oc = ocurrencias(f); if (S.mine) oc = oc.filter((o) => esMio(o.t.responsable_colaborador_id));
+  const ev = eventosPac().filter((e) => fechaDe(e.fecha_hora) === f);
+  let cm = compras().filter((c) => c.prox === f); if (S.mine) cm = cm.filter((c) => esMio(c.t.responsable_colaborador_id));
+  let pd = aPedir().filter((t) => t.vence_at && fechaDe(t.vence_at) === f); if (S.mine) pd = pd.filter((t) => esMio(t.responsable_colaborador_id) || !t.responsable_colaborador_id);
+  return { oc, hechas: oc.filter((o) => { const r = hechaOc(o); return r && r.estado === 'hecha'; }).length, ev, cm, pd };
+}
+const lunesDe = (f) => { const d = parseISO(f).getDay(); return addDays(f, d === 0 ? -6 : 1 - d); };
+const DIAS_L = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+function renderSemana() {
+  const ini = lunesDe(S.fecha); const fin = addDays(ini, 6); const f0 = hoy();
+  const a = parseISO(ini), b = parseISO(fin);
+  let h = '<div class="row"><button class="chip-sm" data-a="dia" data-v="-7" aria-label="Semana anterior">' + svg('back', 22) + '</button><div class="grow" style="text-align:center"><b>' + (f0 >= ini && f0 <= fin ? 'Esta semana' : 'Semana') + '</b><div class="sub">' + a.getDate() + (a.getMonth() !== b.getMonth() ? ' de ' + MESES[a.getMonth()] : '') + ' al ' + b.getDate() + ' de ' + MESES[b.getMonth()] + '</div></div><button class="chip-sm" data-a="dia" data-v="7" aria-label="Semana siguiente">' + svg('right', 22) + '</button></div>';
+  for (let k = 0; k < 7; k++) {
+    const f = addDays(ini, k); const d = diaInfo(f); const pd = parseISO(f);
+    const filas = d.ev.map((e) => ['c-blue', horaDe(e.fecha_hora) || '', tituloEvento(e) + (e.estado === 'realizado' ? ' ✓' : ''), false])
+      .concat(d.pd.map((t) => ['c-blue', '', t.titulo, false]))
+      .concat(d.oc.map((o) => { const r = hechaOc(o); return ['c-teal', o.hora || '', o.t.titulo, !!(r && r.estado === 'hecha'), o.t.responsable_colaborador_id]; }))
+      .concat(d.cm.map((c) => ['c-amber', '', 'Comprar ' + c.t.titulo, false]));
+    h += '<button class="sem' + (f === f0 ? ' hoy' : '') + (f < f0 ? ' pas' : '') + '" data-a="verDia" data-v="' + f + '"><span class="semd"><span>' + cap(DIAS_C[pd.getDay()]) + '</span><b>' + pd.getDate() + '</b></span><span class="semi">'
+      + (filas.length ? filas.slice(0, 5).map(([c, hr, t, ok, resp]) => '<span class="semf ' + c + (ok ? ' ok' : '') + '"><i></i>' + (hr ? '<span class="hr">' + esc(hr) + '</span>' : '') + '<span class="grow">' + esc(t) + '</span>' + (resp ? avatar(nombreColab(resp) || '?', 'xs') : '') + '</span>').join('') + (filas.length > 5 ? '<span class="sub">y ' + (filas.length - 5) + ' más</span>' : '') : '<span class="sub">Nada</span>')
+      + '</span></button>';
+  }
+  return h;
+}
+function renderMes() {
+  const pf = parseISO(S.fecha); const y = pf.getFullYear(), m = pf.getMonth(); const f0 = hoy();
+  const primero = iso(new Date(y, m, 1)); const ini = lunesDe(primero); const ult = iso(new Date(y, m + 1, 0)); const fin = addDays(lunesDe(ult), 6);
+  let h = '<div class="row"><button class="chip-sm" data-a="mes" data-v="-1" aria-label="Mes anterior">' + svg('back', 22) + '</button><div class="grow" style="text-align:center"><b>' + cap(MESES[m]) + ' ' + y + '</b></div><button class="chip-sm" data-a="mes" data-v="1" aria-label="Mes siguiente">' + svg('right', 22) + '</button></div>';
+  h += '<div class="mes">' + DIAS_L.map((d) => '<span class="mesh">' + d + '</span>').join('');
+  for (let f = ini; f <= fin; f = addDays(f, 1)) {
+    const d = diaInfo(f); const fuera = parseISO(f).getMonth() !== m;
+    const bars = [];
+    d.ev.forEach(() => bars.push('c-blue')); d.pd.forEach(() => bars.push('c-blue r'));
+    if (d.oc.length) bars.push('c-teal' + (f < f0 ? (d.hechas === d.oc.length ? '' : ' r') : ''));
+    d.cm.forEach(() => bars.push('c-amber'));
+    h += '<button class="mesd' + (fuera ? ' fuera' : '') + (f === f0 ? ' hoy' : '') + '" data-a="verDia" data-v="' + f + '" aria-label="' + esc(fechaLarga(f)) + '"><span class="n">' + parseISO(f).getDate() + '</span>' + bars.slice(0, 4).map((c) => '<i class="' + c + '"></i>').join('') + (bars.length > 4 ? '<span class="mas">+' + (bars.length - 4) + '</span>' : '') + '</button>';
+  }
+  h += '</div><div class="leyenda"><span class="c-blue"><i></i>Turnos</span><span class="c-teal"><i></i>Tareas</span><span class="c-amber"><i></i>Compras</span><span class="c-teal"><i class="r"></i>Quedó algo sin hacer</span></div>';
+  return h;
+}
+function renderTareas() {
+  const v = S.tvista || 'dia';
+  const seg = '<div class="seg" role="group" aria-label="Vista"><button data-a="tvista" data-v="dia" aria-pressed="' + (v === 'dia') + '">Día</button><button data-a="tvista" data-v="semana" aria-pressed="' + (v === 'semana') + '">Semana</button><button data-a="tvista" data-v="mes" aria-pressed="' + (v === 'mes') + '">Mes</button></div>';
+  const head = '<div class="row between"><span class="h1">Tareas</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>';
+  if (v === 'semana') return head + seg + renderSemana();
+  if (v === 'mes') return head + seg + renderMes();
+  const d = renderTareasDia(); const k = d.indexOf(head);
+  return k === 0 ? head + seg + d.slice(head.length) : seg + d;
 }
 
 // ---------- compras y gastos ----------
@@ -1753,6 +1830,9 @@ document.addEventListener('click', async (ev) => {
     case 'ctab': S.comprasTab = v; render(); break;
     case 'mine': S.mine = !S.mine; render(); break;
     case 'dia': S.fecha = addDays(S.fecha, Number(v)); S.onb.notaKey = null; render(); break;
+    case 'tvista': S.tvista = v; LS.set('tvista', v); render(); toTop(); break;
+    case 'verDia': S.fecha = v; S.tvista = 'dia'; LS.set('tvista', 'dia'); S.onb.notaKey = null; render(); toTop(); break;
+    case 'mes': { const d = parseISO(S.fecha); S.fecha = iso(new Date(d.getFullYear(), d.getMonth() + Number(v), 1)); render(); break; }
     case 'hecho': {
       if (necesitaQuien()) break;
       const t = byId('tareas', id); if (!t) break;

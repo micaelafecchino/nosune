@@ -193,8 +193,19 @@ textarea { resize: none; }
 .onb-ico { width: 60px; height: 60px; border-radius: 20px; background: var(--grad); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-lg); margin-bottom: 6px; }
 .onb-body { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .mailtile { width: 100%; }
-.sugs { display: flex; flex-wrap: wrap; gap: 8px; }
-.sug { font: inherit; font-size: 16px; font-weight: 600; padding: 10px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
+.sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sug { font: inherit; font-size: 16px; font-weight: 700; min-height: 104px; padding: 14px 6px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; line-height: 1.15; }
+.sug .ico { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--cs); color: var(--c); }
+.sug:active { transform: scale(.98); }
+nav.tabs a.plus span { position: relative; }
+nav.tabs a.plus .dot { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 999px; background: var(--coral); border: 3px solid var(--surface); }
+.burbuja { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(104px + env(safe-area-inset-bottom, 0px)); z-index: 25; width: min(330px, calc(100vw - 32px)); display: flex; align-items: center; gap: 4px; background: var(--ink); color: #fff; border-radius: 18px; padding: 12px 8px 12px 16px; box-shadow: 0 10px 30px rgba(23,20,43,.25); animation: bubIn .3s ease-out; }
+.burbuja::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
+.burbuja a { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 2px; font-size: 16px; }
+.burbuja a span { opacity: .85; font-size: 15px; }
+.burbuja .iconbtn { color: #fff; background: transparent; border: none; box-shadow: none; }
+@keyframes bubIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.kb .burbuja, body.hoja .burbuja { display: none; }
 .login .login-hero { display: flex; flex-direction: column; gap: 12px; padding-top: 12vh; }
 .login .login-brand { font-size: 46px; margin-bottom: 8px; }
 .login-bul { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
@@ -242,6 +253,7 @@ body.escribiendo .composer { padding-bottom: calc(8px + env(safe-area-inset-bott
 </div>
 <div id="sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="burbuja"></div>
 
 <script>
 (() => {
@@ -582,7 +594,21 @@ function render() {
     document.getElementById('composer').innerHTML = !onb && S.view === 'cargar' && paciente() && quien() ? renderComposer() : '';
     if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
+    document.getElementById('burbuja').innerHTML = renderBurbuja(onb);
   });
+  if (S.ready && !S.noDb) setTimeout(revisarMailSolo, 0);
+}
+// Globo temporal del asistente sobre su botón: invita a contar novedades, o avisa que encontró algo en el mail.
+function renderBurbuja(onb) {
+  if (onb || S.sheet || S.view !== 'inicio' || !S.ready || !paciente()) return '';
+  const pm = propMail(); const key = pm ? 'mail:' + pm.items.length : 'novedad';
+  S.bubbleSeen = S.bubbleSeen || {};
+  if (!S.bubbleSeen[key]) { S.bubbleSeen[key] = 1; S.bubbleUntil = Date.now() + 9000; clearTimeout(S.bubbleT); S.bubbleT = setTimeout(render, 9100); }
+  if (!(Date.now() < (S.bubbleUntil || 0))) return '';
+  const p = paciente();
+  const txt = pm ? '<b>Encontré ' + pm.items.length + (pm.items.length === 1 ? ' cosa' : ' cosas') + ' en tu mail</b><span>Turnos o estudios para cargar. Tocá para verlos.</span>'
+    : '<b>¿Alguna novedad' + (esMiPerfil(p) ? '' : ' de ' + esc(p.nombre)) + '?</b><span>Contámela acá y la ordeno.</span>';
+  return '<div class="burbuja" role="status"><a href="#cargar" class="grow">' + txt + '</a><button class="iconbtn" data-a="burbujaNo" aria-label="Cerrar">' + svg('x', 18, 2.4) + '</button></div>';
 }
 // El contenido scrollea dentro de <main> (o de la hoja abierta), nunca la ventana.
 function toTop() { const m = document.getElementById('app'); if (m) m.scrollTop = 0; const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0; }
@@ -601,7 +627,7 @@ function renderTop() {
 function renderTabs() {
   const t = [['inicio', 'Inicio', 'home', 'c-violet'], ['turnos', 'Turnos', 'cal', 'c-blue'], ['cargar', 'Asistente', 'spark', ''], ['tareas', 'Tareas', 'check', 'c-teal'], ['compras', 'Compras', 'bag', 'c-amber']];
   return t.map(([id, label, ic, c]) => id === 'cargar'
-    ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + '</span>' + label + '</a>'
+    ? '<a href="#cargar" class="plus"' + (S.view === id ? ' aria-current="page"' : '') + '><span>' + svg(ic, 30, 2.6) + (propMail() ? '<i class="dot" aria-label="Hay algo nuevo"></i>' : '') + '</span>' + label + '</a>'
     : '<a href="#' + id + '" class="' + c + '"' + (S.view === id ? ' aria-current="page"' : '') + '>' + svg(ic, 26, 2) + label + '</a>').join('');
 }
 function renderView() {
@@ -741,7 +767,7 @@ function renderInicio() {
   const prox = proximos()[0]; const sc = sinContar();
   const oc = ocurrencias(f); const hechas = oc.filter((o) => { const r = hechaOc(o); return r && r.estado === 'hecha'; }).length;
   const cs = compras().filter((c) => diffDays(c.prox, f) <= 5);
-  let h = '<div class="row between"><div><span class="h1">Hoy</span><div class="sub">' + esc(cap(fechaLarga(f))) + '</div></div><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
+  let h = '<div class="row between"><span class="h1">Hoy</span><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
   libres.slice(0, 3).forEach((t) => {
     h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span>'
       + '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>'
@@ -768,7 +794,6 @@ function renderInicio() {
   });
   const cuidaA = S.data.colaboradores.filter((c) => c.usuario_id === S.usuario && c.vinculo !== 'titular').length;
   if (esMiPerfil(p) && !cuidaA) h += '<section class="card soft"><span class="h2">¿Cuidás también a alguien más?</span><span>Sumá a tu mamá, tu papá o quien cuides. Vas a poder pasar de un perfil a otro tocando el nombre de arriba.</span><button class="btn ghost" data-a="sheet" data-v="pacientes">Agregar a alguien</button></section>';
-  h += '<a class="card soft" href="#cargar" style="text-decoration:none;color:inherit"><span class="row">' + svg('mic', 28) + '<span class="grow"><span class="h2">¿Alguna novedad?</span><br><span class="sub">Contala con tus palabras y la ordenamos.</span></span></span></a>';
   return h;
 }
 
@@ -927,7 +952,7 @@ function itemTexto(it) {
     default: return ['?', it.tipo, '', ''];
   }
 }
-const SUGERENCIAS = ['Cargar un turno', 'Le dieron un remedio nuevo', 'Anotar una compra o un gasto', '¿Qué hay pendiente esta semana?', '¿Cuándo es el próximo turno?', '¿Cuánto gastamos este mes?'];
+const SUGERENCIAS = [['cal', 'c-blue', 'Un turno', 'Quiero cargar un turno'], ['check', 'c-teal', 'Un remedio', 'Le dieron un remedio nuevo'], ['bag', 'c-amber', 'Una compra', 'Quiero anotar una compra o un gasto']];
 function renderCargar() {
   if (!S.chat) newChat(null);
   const c = S.chat; const nuevo = c.msgs.length === 1 && c.phase === 'idle';
@@ -940,7 +965,11 @@ function renderCargar() {
   });
   if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
   h += '</div>';
-  if (nuevo) h += '<span class="kicker">Probá con</span><div class="sugs">' + SUGERENCIAS.map((t) => '<button class="sug" data-a="sug" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' + botonMail();
+  const pm = propMail();
+  if (nuevo && pm) h += '<div class="bub bot card"><span>Revisé tu mail y encontré esto para cargar:</span>' + pm.items.map((it) => { const [ic, k, t, sb] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (sb ? '<br><span class="sub">' + esc(sb) + '</span>' : '') + (it.asunto ? '<br><span class="hint">Del mail: ' + esc(it.asunto) + '</span>' : '') + '</span></div>'; }).join('')
+    + '<div class="row"><button class="btn grow" data-a="mailProp">Revisar y guardar</button><button class="btn ghost" data-a="mailNo">Ahora no</button></div></div>';
+  if (nuevo) h += '<div class="sugs">' + SUGERENCIAS.map(([ic, c2, t, v]) => '<button class="sug ' + c2 + '" data-a="sug" data-v="' + esc(v) + '"><span class="ico">' + svg(ic, 26) + '</span>' + esc(t) + '</button>').join('') + '</div>'
+    + (permisoMail() ? (S.mailBusy ? '<span class="hint" style="text-align:center">Revisando tu mail…</span>' : '<button class="btn link" data-a="buscarMail">' + svg('mail', 20) + ' Buscar en mi mail ahora</button>') : botonMail());
   return h;
 }
 function renderComposer() {
@@ -1238,27 +1267,16 @@ function errorMail(e) {
   if (code === 'not_granted' || code === 'server_not_connected' || code === 'unavailable') return 'No pude entrar a tu Gmail. Revisá que Gmail esté conectado en Claude (Configuración → Conectores) y que le hayas dado permiso a Nosune.';
   return 'No pude leer el mail. Probá de nuevo en un rato.';
 }
-async function buscarEnMail() {
-  const p = paciente(); if (!p) return;
-  if (!S.mcp) { toast('Para buscar en el mail, abrí Nosune desde la app de Claude con Gmail conectado.'); return; }
-  if (!S.sample) { toast('Para leer los mails hace falta el permiso de inteligencia artificial.'); return; }
-  S.sheet = null; S.stack = []; newChat(null);
-  const c = S.chat; c.origen = 'mail'; c.mails = [];
-  c.msgs = [{ who: 'bot', text: 'Busco en tu mail turnos y estudios' + (esMiPerfil(p) ? ' tuyos' : ' de ' + p.nombre) + ' de los últimos 6 meses…' }];
-  c.hist = [{ de: 'nosune', texto: c.msgs[0].text }];
-  c.phase = 'thinking'; if (location.hash !== '#cargar') location.hash = '#cargar'; render();
-  const fin = (txt) => { c.phase = 'idle'; c.msgs.push({ who: 'bot', text: txt }); render(); scrollEnd(); };
-  try {
+async function analizarMail(p, avance) {
     const q = 'newer_than:6m -category:promotions -category:social (turno OR turnos OR recordatorio OR reprogramado OR cancelado OR resultado OR resultados OR informe OR estudio OR laboratorio OR análisis OR ecografía OR radiografía OR resonancia OR tomografía OR mamografía OR consulta OR médico OR médica OR doctor OR dra OR clínica OR sanatorio OR hospital OR prepaga OR "obra social")';
     const r = payloadDe(await S.mcp.callTool(GMAIL, 'search_threads', { query: q, pageSize: 40, view: 'THREAD_VIEW_MINIMAL' }));
     const vistos = mailsVistos();
     const hilos = (r.threads || []).filter((t) => t && t.id && !vistos.has(t.id)).map((t) => { const m = (t.messages || [])[0] || {}; const dn = (m.addressDisplayNames || [])[0] || {}; return { id: t.id, de: dn.displayName || m.sender || '', asunto: m.subject || '', resumen: String(m.snippet || '').slice(0, 220), fecha: String(m.date || '').slice(0, 10) }; });
-    if (!hilos.length) return fin('No encontré mails nuevos de turnos o estudios. Si te llega uno, volvé a buscar.');
-    if (S.chat !== c) return;
+    if (!hilos.length) return { items: [], texto: 'No encontré mails nuevos de turnos o estudios. Si te llega uno, volvé a buscar.' };
     const eleg = await S.sample.json('Sos el asistente de Nosune, una app de salud familiar. De esta lista de mails, elegí los que sean de turnos médicos (confirmación, recordatorio, cambio o cancelación) o de estudios médicos (turno para un estudio o resultados listos). Descartá publicidad, facturas de compras, newsletters y todo lo que no sea de salud. Paciente: ' + nombrePac(p) + '.\nMails: ' + JSON.stringify(hilos) + '\nRespondé SOLO con JSON: {"ids":["id", ...]} con hasta 10 ids, los más recientes primero.', { modelTier: 'quick', cache: false });
     const ids = (eleg && Array.isArray(eleg.ids) ? eleg.ids : []).filter((id) => hilos.some((h) => h.id === id)).slice(0, 10);
-    if (!ids.length) return fin('Revisé ' + hilos.length + (hilos.length === 1 ? ' mail y no es' : ' mails y ninguno es') + ' de un turno o un estudio.');
-    c.msgs.push({ who: 'bot', text: 'Encontré ' + ids.length + (ids.length === 1 ? ' mail que parece' : ' mails que parecen') + ' de salud. Los leo…' }); render(); scrollEnd();
+    if (!ids.length) return { items: [], texto: 'Revisé ' + hilos.length + (hilos.length === 1 ? ' mail y no es' : ' mails y ninguno es') + ' de un turno o un estudio.' };
+    if (avance) avance('Encontré ' + ids.length + (ids.length === 1 ? ' mail que parece' : ' mails que parecen') + ' de salud. Los leo…');
     const leidos = [];
     for (const id of ids) {
       try {
@@ -1267,10 +1285,9 @@ async function buscarEnMail() {
         const h = hilos.find((x) => x.id === id);
         leidos.push({ id, asunto: h.asunto, de: h.de, mensajes: ms.map((m) => ({ fecha: m.date || '', texto: String(m.plaintextBody || m.snippet || '').replace(/\s+/g, ' ').slice(0, 2500) })) });
       } catch (e) { /* sigue con el resto */ }
-      if (S.chat !== c) return;
     }
-    if (!leidos.length) return fin('No pude abrir los mails. Probá de nuevo en un rato.');
-    c.mails = leidos.map((m) => ({ id: m.id, asunto: m.asunto }));
+    if (!leidos.length) return { items: [], texto: 'No pude abrir los mails. Probá de nuevo en un rato.' };
+    const mails = leidos.map((m) => ({ id: m.id, asunto: m.asunto }));
     const ev = eventosPac().slice(-25).map((e) => ({ id: e.id, tipo: e.tipo, titulo: tituloEvento(e), fecha_hora: e.fecha_hora, estado: e.estado, institucion: (byId('instituciones', e.institucion_id) || {}).nombre || null }));
     const est = delPac('estudios').map((e) => ({ nombre: e.nombre, estado: e.estado }));
     const res = await S.sample.json('Sos el asistente de Nosune, una app que ayuda a una familia a organizar la salud de ' + nombrePac(p) + (esMiPerfil(p) ? ' (es quien usa la app)' : '') + '. Hoy es ' + hoy() + '.\n'
@@ -1282,17 +1299,46 @@ async function buscarEnMail() {
       + ' {"tipo":"actualizar_turno","eventoId":"id de un turno ya cargado","fecha":"YYYY-MM-DD si cambió, o null","hora":"HH:MM si cambió, o null","cancelado":true/false,"indicaciones":"o null"}\n'
       + ' {"tipo":"resultado","nombre":"nombre del estudio","fecha":"YYYY-MM-DD en que se hizo, o null","institucion":"o null"}\n'
       + 'Reglas: un turno que ya está en la lista (misma fecha y especialidad o lugar) NO se repite: usá "actualizar_turno" solo si el mail trae un cambio, una cancelación o indicaciones nuevas; si no cambia nada, no lo incluyas. Turnos ya pasados que no están cargados, incluilos igual. Si el mail avisa que un resultado está listo, usá "resultado". No inventes datos: lo que no dice el mail va en null. Si no hay nada, "items": [].', { cache: false });
-    if (S.chat !== c) return;
     const items = (res && Array.isArray(res.items) ? res.items : []).filter((it) => it && ['turno', 'actualizar_turno', 'resultado'].includes(it.tipo) && (it.tipo !== 'actualizar_turno' || byId('eventos', it.eventoId)));
-    if (!items.length) { c.phase = 'idle'; c.msgs.push({ who: 'bot', text: (res && res.respuesta) || 'Leí los mails, pero no encontré turnos ni estudios nuevos para cargar.' }); c.texto = ''; render(); return; }
-    c.result = { items, eventoAsociadoId: null };
-    c.hist.push({ de: 'nosune', texto: 'Encontré en el mail: ' + JSON.stringify(items.map((i) => itemTexto(i).slice(1).join(' — '))) });
-    c.msgs.push({ who: 'bot', text: (res && res.respuesta) || 'Esto es lo que encontré.' });
-    toReview(); render(); scrollEnd();
-  } catch (e) {
-    if (S.chat === c) fin(errorMail(e));
-  }
+    return { items, mails, texto: (res && res.respuesta) || (items.length ? 'Esto es lo que encontré.' : 'Leí los mails, pero no encontré turnos ni estudios nuevos para cargar.') };
 }
+function mostrarMail(c, r) {
+  if (!r.items.length) { c.phase = 'idle'; c.msgs.push({ who: 'bot', text: r.texto }); return; }
+  c.origen = 'mail'; c.mails = r.mails; c.result = { items: r.items, eventoAsociadoId: null };
+  c.hist.push({ de: 'nosune', texto: 'Encontré en el mail: ' + JSON.stringify(r.items.map((i) => itemTexto(i).slice(1).join(' — '))) });
+  c.msgs.push({ who: 'bot', text: r.texto }); toReview();
+}
+async function buscarEnMail() {
+  const p = paciente(); if (!p) return;
+  if (!S.mcp) { toast('Para buscar en el mail, abrí Nosune desde la app de Claude con Gmail conectado.'); return; }
+  if (!S.sample) { toast('Para leer los mails hace falta el permiso de inteligencia artificial.'); return; }
+  S.sheet = null; S.stack = []; S.mailProp = null; newChat(null); LS.set('mailRev.' + S.usuario + '.' + p.id, Date.now()); S.mailBusy = true;
+  const c = S.chat; c.origen = 'mail'; c.mails = [];
+  c.msgs = [{ who: 'bot', text: 'Busco en tu mail turnos y estudios' + (esMiPerfil(p) ? ' tuyos' : ' de ' + p.nombre) + ' de los últimos 6 meses…' }];
+  c.hist = [{ de: 'nosune', texto: c.msgs[0].text }];
+  c.phase = 'thinking'; if (location.hash !== '#cargar') location.hash = '#cargar'; render();
+  try {
+    const r = await analizarMail(p, (t) => { if (S.chat === c) { c.msgs.push({ who: 'bot', text: t }); render(); scrollEnd(); } });
+    if (S.chat !== c) return;
+    mostrarMail(c, r);
+  } catch (e) {
+    if (S.chat !== c) return;
+    c.phase = 'idle'; c.msgs.push({ who: 'bot', text: errorMail(e) });
+  } finally { S.mailBusy = false; }
+  render(); scrollEnd();
+}
+// El asistente revisa el mail solo (cada 6 horas como mucho) y, si encuentra algo, lo propone.
+async function revisarMailSolo() {
+  const p = paciente();
+  if (S.mailBusy || !p || !S.ready || !S.usuario || !permisoMail() || !S.mcp || !S.sample || enOnboarding()) return;
+  const k = 'mailRev.' + S.usuario + '.' + p.id; if (Date.now() - LS.get(k, 0) < 6 * 3600 * 1000) return;
+  S.mailBusy = true; LS.set(k, Date.now());
+  try {
+    const r = await analizarMail(p);
+    if (r.items.length && paciente() && paciente().id === p.id) { S.mailProp = { pacienteId: p.id, ...r }; render(); }
+  } catch (e) { /* lo intenta más tarde */ } finally { S.mailBusy = false; }
+}
+const propMail = () => (S.mailProp && paciente() && S.mailProp.pacienteId === paciente().id ? S.mailProp : null);
 async function guardarTodo() {
   const c = S.chat; c.phase = 'saving'; render();
   const evId = c.result.eventoAsociadoId || null;
@@ -1662,6 +1708,9 @@ document.addEventListener('click', async (ev) => {
     }
     case 'gastoNo': S.onb.gastoDe = null; render(); break;
     case 'sug': enviar(v); break;
+    case 'mailProp': { const r = propMail(); if (!r) break; S.mailProp = null; newChat(null); mostrarMail(S.chat, r); if (location.hash !== '#cargar') location.hash = '#cargar'; render(); scrollEnd(); break; }
+    case 'mailNo': { const r = propMail(); if (!r) break; S.mailProp = null; await nuevaCarga('novedad', 'mail', 'Descartado del mail: ' + r.mails.map((m) => m.asunto).join(' · '), { estado: 'descartada', confirmada_at: null, preguntas: { mails: r.mails } }); toast('Listo, no te los vuelvo a mostrar.'); render(); break; }
+    case 'burbujaNo': S.bubbleUntil = 0; render(); break;
     case 'asist': {
       const tar = b.dataset.tarea ? byId('tareas', b.dataset.tarea) : null;
       S.sheet = null; S.stack = []; newChat(null); S.chat.tareaOrigen = tar ? tar.id : null;

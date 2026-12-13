@@ -196,11 +196,20 @@ textarea { resize: none; }
 .h2.sec { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
 .carrusel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .carrusel::-webkit-scrollbar { display: none; }
-.foco { flex: 0 0 calc(100% - 28px); scroll-snap-align: center; min-height: 230px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: 0 2px 10px rgba(23,20,43,.05); }
+.foco { flex: 0 0 calc(100% - 28px); scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: 0 2px 10px rgba(23,20,43,.05); }
 .foco:only-child { flex-basis: 100%; }
 .foco .kicker { display: flex; align-items: center; gap: 6px; color: var(--c, var(--accent)); }
 .foco .big { font-family: var(--display); font-size: 26px; line-height: 1.12; letter-spacing: -0.02em; }
-.foco > .btn, .foco > .row { margin-top: auto; }
+.foco > .btn, .foco > .row { margin-top: 6px; }
+.carrusel { align-items: flex-start; }
+.top { padding-top: calc(6px + env(safe-area-inset-top, 0px)) !important; padding-bottom: 6px !important; }
+.topl { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.top .chip { min-height: 40px; padding: 3px 10px 3px 3px; gap: 8px; flex: 0 1 auto; }
+.top .chip .av.sm { width: 32px; height: 32px; font-size: 14px; }
+.top .chip-sm { min-height: 40px; padding: 0 12px; font-size: 14px; flex: none; }
+.top .me-btn { width: 40px; height: 40px; }
+.top .me-btn .av.sm { width: 32px; height: 32px; font-size: 14px; }
+@media (max-width: 350px) { .top .emt { display: none; } .top .chip-sm { padding: 0 10px; } }
 .foco.hero { background: var(--accent); color: #fff; border: none; }
 .foco.hero .kicker { color: rgba(255,255,255,.85); }
 .dots { display: flex; justify-content: center; gap: 7px; margin-top: -4px; }
@@ -649,7 +658,8 @@ function toast(msg) {
 function renderTop() {
   const p = paciente();
   if (!p) return '<span class="brand" style="font-size:24px">nosune</span>';
-  return '<button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de perfil">' + avatar(p.nombre, 'sm') + '<span class="t">' + esc(esMiPerfil(p) ? 'Vos' : nombrePac(p)) + '</span>' + svg('down', 18, 2.4) + '</button>'
+  return '<div class="topl"><button class="chip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de perfil">' + avatar(p.nombre, 'sm') + '<span class="t">' + esc(esMiPerfil(p) ? 'Vos' : p.nombre) + '</span>' + svg('down', 16, 2.4) + '</button>'
+    + '<button class="chip-sm danger" data-a="sheet" data-v="ficha" aria-label="Ficha de emergencia">' + svg('alert', 16, 2.4) + '<span class="emt">Emergencia</span></button></div>'
     + '<button class="me-btn" data-a="sheet" data-v="ajustes" aria-label="Ajustes · ' + esc(quien()) + '">' + avatar(quien(), 'sm') + '</button>';
 }
 function renderTabs() {
@@ -832,7 +842,7 @@ function renderInicio() {
   const p = paciente(); const f = hoy();
   const ul = ultimos(); const mp = misPendientes(); const cs = compras().filter((c) => diffDays(c.prox, f) <= 7); const otros = paraOtros();
   const nOtros = Object.values(otros).reduce((a, l) => a + l.length, 0); const quienes = Object.keys(otros);
-  let h = '<div class="row between"><span class="h2 sec">En foco</span><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>' + enFoco();
+  let h = '<span class="h2 sec">En foco</span>' + enFoco();
   const tile = (a, c, ic, tit, num, pie) => '<button class="tile2 ' + c + '" ' + a + '><span class="t2h"><span class="ico">' + svg(ic, 20, 2.2) + '</span>' + tit + '</span><span class="t2n">' + num + '</span><span class="t2p">' + pie + '</span></button>';
   h += '<div class="row between" style="margin-top:6px"><span class="h2 sec">De un vistazo</span></div><div class="grid2">'
     + tile('data-a="sheet" data-v="ultimo"', 'c-violet', 'refresh', 'Lo último', ul.length ? esc(fechaCorta(ul[0].f)) : '—', ul.length ? ul.slice(0, 2).map((x) => esc(x.txt)).join('<br>') : 'Todavía no hay nada')

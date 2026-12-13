@@ -767,7 +767,7 @@ function renderInicio() {
   const prox = proximos()[0]; const sc = sinContar();
   const oc = ocurrencias(f); const hechas = oc.filter((o) => { const r = hechaOc(o); return r && r.estado === 'hecha'; }).length;
   const cs = compras().filter((c) => diffDays(c.prox, f) <= 5);
-  let h = '<div class="row between"><span class="h1">Hoy</span><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
+  let h = '<div class="row" style="justify-content:flex-end"><button class="chip-sm danger" data-a="sheet" data-v="ficha">' + svg('alert', 18, 2.4) + ' Emergencia</button></div>';
   libres.slice(0, 3).forEach((t) => {
     h += '<section class="card warn"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span>'
       + '<button class="btn dark" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>'

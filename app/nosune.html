@@ -449,6 +449,13 @@ button.lrow { cursor: pointer; }
 .pt { flex: none; width: 9px; height: 9px; border-radius: 99px; background: var(--ink); }
 .pt.o { background: none; border: 1.5px solid var(--muted); }
 .dayh { font-weight: 700; font-size: 17px; margin-top: 14px; }
+.dayh { display: flex; align-items: center; justify-content: space-between; }
+.carga { display: inline-flex; align-items: flex-end; gap: 2px; }
+.carga i { width: 4px; border-radius: 2px; background: var(--surface-2); }
+.carga i.on { background: var(--muted); }
+.lrow .lh .pt { display: inline-block; margin-left: 4px; }
+.hist .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.alerg { color: var(--late); }
 .dayh small { font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 4px; }
 .vacio { color: var(--muted); font-size: 15px; padding: 4px 0 6px; }
 .glist { background: var(--surface); border-radius: 18px; overflow: hidden; }
@@ -851,7 +858,7 @@ function renderTop() {
   if (!p) return '<span class="brand" style="font-size:24px">nosune</span>';
   const n = paraVos().length;
   return '<button class="nchip" data-a="abrirAsist" aria-label="Hablar con Nosune"><span class="orb sm"></span>' + (propMail() ? '<i class="dot"></i>' : '') + '<span class="grow"><b>Nosune</b><span class="n">' + (n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></span></button>'
-    + '<button class="pchip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de persona">' + avatar(p.nombre, 'sm') + '<span>' + esc(esMiPerfil(p) ? 'Vos' : p.nombre) + '</span>' + svg('down', 16, 2.4) + '</button>';
+    + '<button class="pchip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de persona">' + avatar(p.nombre, 'sm') + '<span>' + esc(esMiPerfil(p) ? 'Vos' : p.nombre) + '</span></button>';
 }
 const TAB_DE = { inicio: 'inicio', agenda: 'agenda', turnos: 'agenda', tareas: 'agenda', memoria: 'memoria', compras: 'memoria' };
 function renderTabs() {
@@ -1054,7 +1061,7 @@ function paraVos() {
   if (pm) pm.items.slice(0, 3).forEach((it, k) => cards.push(propuestaHtml(it, k, 'foco')));
   sinContar().slice(0, 2).forEach((e) => cards.push('<div class="foco hero"><span class="kicker">Ya fue · ' + esc(cap(fechaLarga(fechaDe(e.fecha_hora)))) + '</span><span class="big">' + (nom ? '¿Cómo le fue a ' + esc(nom) + ' en ' : '¿Cómo te fue en ') + esc(tituloEvento(e)) + '?</span><span class="sub">Contámelo con tus palabras y armo lo que sigue.</span><div class="acts"><button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">Contarlo</button></div></div>'));
   delPac('tareas').filter((t) => t.estado === 'libre').slice(0, 3).forEach((t) => cards.push('<div class="foco"><span class="kicker">Nadie se encarga</span><span class="big">' + esc(t.titulo) + '</span>' + (t.descripcion ? '<span class="sub">' + esc(t.descripcion) + '</span>' : '') + '<div class="acts"><button class="btn" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo</button><button class="btn text" data-a="sheet" data-v="asignar" data-id="' + esc(t.id) + '">Otra persona</button></div></div>'));
-  compras().filter((c) => diffDays(c.prox, f) <= 3).slice(0, 3).forEach((c) => { const d = diffDays(c.prox, f);
+  compras().filter((c) => diffDays(c.prox, f) <= 2).slice(0, 3).forEach((c) => { const d = diffDays(c.prox, f);
     cards.push('<div class="foco"><span class="kicker">Para comprar</span><span class="big">' + (d < 0 ? 'Se terminó ' : 'Se termina ') + esc(c.t.titulo) + '</span><span class="sub">' + esc([cuantoDias(d), c.t.responsable_colaborador_id ? respCorto(c.t.responsable_colaborador_id) : null].filter(Boolean).join(' · ')) + '</span>' + compraAcc(c.t) + '</div>'); });
   const prox = proximos()[0];
   if (prox) { const d = diffDays(fechaDe(prox.fecha_hora), f);
@@ -1082,7 +1089,7 @@ function renderInicio() {
   const prox = proximos()[0]; const dP = prox ? diffDays(fechaDe(prox.fecha_hora), f) : 99;
   let res = pend ? (mio ? 'Tenés ' : esc(p.nombre) + ': ') + '<b>' + pend + (pend === 1 ? ' cosa' : ' cosas') + '</b> para hoy' : (mio ? 'Hoy no te queda nada por hacer' : esc(p.nombre) + ': hoy no queda nada por hacer');
   if (prox && dP <= 14) res += ', ' + (prox.tipo === 'estudio' ? 'estudio' : 'turno') + ' de <b>' + esc(tituloEvento(prox)) + '</b> ' + cuantoDias(dP).toLowerCase();
-  let h = '<div class="pghead"><span class="h1">' + saludo() + (quien() ? ', ' + esc(quien()) : '') + '.</span><span class="resumen">' + res + '.</span></div>';
+  let h = '<div class="pghead"><span class="kicker">' + esc(cap(fechaLarga(f))) + '</span><span class="h1">' + saludo() + (quien() ? ', ' + esc(quien()) : '') + '.</span><span class="resumen">' + res + '.</span></div>';
   const pv = paraVos();
   if (pv.length) h += '<div class="sech"><span>Para vos</span></div>' + pv.join('');
   h += listaHoy();
@@ -1096,13 +1103,13 @@ function renderInicio() {
 // ---------- agenda ----------
 // Una sola línea de tiempo: lo que no tiene fecha arriba, después cada día con turnos, compras y trámites,
 // y al final lo que ya pasó. Los remedios de todos los días no aparecen: están en Hoy.
-const arow = (x) => '<' + (x.a ? 'button ' + x.a : 'div') + ' class="lrow"><span class="lh">' + esc(x.h || '') + '</span><span class="grow"><b>' + esc(x.t) + '</b>' + (x.s ? '<span class="sub">' + esc(x.s) + '</span>' : '') + '</span>' + (x.dot ? '<i class="pt' + (x.dot === 'o' ? ' o' : '') + '"></i>' : svg('right', 18, 2.2)) + '</' + (x.a ? 'button' : 'div') + '>';
+const arow = (x) => '<' + (x.a ? 'button ' + x.a : 'div') + ' class="lrow"><span class="lh">' + (x.lead ? '<i class="pt o"></i>' : esc(x.h || '')) + '</span><span class="grow"><b>' + esc(x.t) + '</b>' + (x.s ? '<span class="sub">' + esc(x.s) + '</span>' : '') + '</span>' + (x.dot ? '<i class="pt' + (x.dot === 'o' ? ' o' : '') + '"></i>' : x.a ? svg('right', 18, 2.2) : '') + '</' + (x.a ? 'button' : 'div') + '>';
 function renderAgenda() {
   const f = hoy(); const v = S.agvista || 'lista';
   let h = '<div class="pghead"><span class="kicker">Próximas semanas</span><div class="row between"><span class="h1">Agenda</span><div class="seg mini" role="group" aria-label="Vista"><button data-a="agvista" data-v="lista" aria-pressed="' + (v === 'lista') + '">Lista</button><button data-a="agvista" data-v="mes" aria-pressed="' + (v === 'mes') + '">Mes</button></div></div></div>';
   if (v === 'mes') return h + renderMes();
   const sinF = aPedir().filter((t) => !t.vence_at);
-  if (sinF.length) h += '<div class="sech"><span>Sin fecha todavía</span></div><div class="lista">' + sinF.map((t) => arow({ h: '', t: t.titulo, s: respCorto(t.responsable_colaborador_id), a: 'data-a="sheet" data-v="pedir" data-id="' + esc(t.id) + '"' })).join('') + '</div>';
+  if (sinF.length) h += '<div class="sech"><span>Sin fecha todavía</span></div><div class="lista">' + sinF.map((t) => arow({ lead: 1, t: t.titulo, s: respCorto(t.responsable_colaborador_id), a: 'data-a="sheet" data-v="pedir" data-id="' + esc(t.id) + '"' })).join('') + '</div>';
   const hasta = addDays(f, 42); const dias = {}; const push = (d, it) => (dias[d < f ? f : d] = dias[d < f ? f : d] || []).push(it);
   eventosPac().filter((e) => e.estado === 'agendado' && fechaDe(e.fecha_hora) >= f && fechaDe(e.fecha_hora) <= hasta).forEach((e) => push(fechaDe(e.fecha_hora), { h: horaDe(e.fecha_hora), t: tituloEvento(e), s: [nomInst(e.institucion_id), e.indicaciones, e.acompanante_colaborador_id ? 'va ' + respCorto(e.acompanante_colaborador_id).replace(/^Vos$/, 'vos') : 'nadie acompaña'].filter(Boolean).join(' · '), dot: '•', a: 'data-a="sheet" data-v="evento" data-id="' + esc(e.id) + '"' }));
   compras().filter((c) => c.prox <= hasta).forEach((c) => push(c.prox, { h: '', t: 'Comprar ' + c.t.titulo, s: respCorto(c.t.responsable_colaborador_id) + ' · cada ' + c.n + ' días', dot: 'o', a: 'data-a="ir" data-v="compras"' }));
@@ -1111,10 +1118,11 @@ function renderAgenda() {
   Object.keys(dias).sort().forEach((d) => {
     const pd = parseISO(d); const rel = d === f ? 'Hoy' : d === addDays(f, 1) ? 'Mañana' : cap(DIAS[pd.getDay()]);
     const its = dias[d].sort((a, b) => (a.h || '99').localeCompare(b.h || '99'));
-    h += '<div class="dayh">' + rel + '<small>' + pd.getDate() + ' ' + MESES[pd.getMonth()].slice(0, 3) + '</small></div>' + (its.length ? '<div class="lista">' + its.map(arow).join('') + '</div>' : '<div class="vacio">Nada agendado. Los remedios del día están en Hoy.</div>');
+    const carga = Math.min(4, its.length);
+    h += '<div class="dayh"><span>' + rel + '<small>' + pd.getDate() + ' ' + MESES[pd.getMonth()].slice(0, 3) + '</small></span><span class="carga" aria-label="' + (carga ? 'Día con ' + carga + ' de 4 de carga' : 'Día liviano') + '">' + [1, 2, 3, 4].map((k) => '<i class="' + (k <= carga ? 'on' : '') + '" style="height:' + (4 + k * 3) + 'px"></i>').join('') + '</span></div>' + (its.length ? '<div class="lista">' + its.map(arow).join('') + '</div>' : '');
   });
   const hist = realizados().filter((e) => fechaDe(e.fecha_hora) >= addDays(f, -120)).sort((a, b) => String(b.fecha_hora).localeCompare(String(a.fecha_hora)));
-  if (hist.length) h += '<div class="sech"><span>Historial</span></div><div class="lista">' + hist.slice(0, 12).map((e) => arow({ h: fechaCorta(fechaDe(e.fecha_hora)), t: tituloEvento(e), s: [nomInst(e.institucion_id), e.que_dijeron ? 'tiene lo que dijo el médico' : 'falta contar qué dijo el médico'].filter(Boolean).join(' · '), a: 'data-a="sheet" data-v="evento" data-id="' + esc(e.id) + '"' })).join('') + '</div>';
+  if (hist.length) h += '<div class="sech"><span>Historia</span></div><div class="lista hist">' + hist.slice(0, 12).map((e) => arow({ h: fechaCorta(fechaDe(e.fecha_hora)), t: tituloEvento(e), s: e.que_dijeron || [nomInst(e.institucion_id), 'falta contar qué dijo el médico'].filter(Boolean).join(' · '), a: 'data-a="sheet" data-v="evento" data-id="' + esc(e.id) + '"' })).join('') + '</div>';
   return h + '<button class="btn ghost" style="margin-top:8px" data-a="asist" data-v="Quiero cargar un turno">Agregar un turno o un estudio</button>';
 }
 
@@ -1140,18 +1148,24 @@ function renderMemoria() {
     fila('Edad', ed != null ? esc(ed + ' años · ' + fechaLarga(p.fecha_nacimiento)) : '', corr((mio ? 'Nací el ' : p.nombre + ' nació el '))),
     fila('Grupo sanguíneo', esc(p.grupo_sanguineo || ''), corr((mio ? 'Mi' : 'El de ' + p.nombre + ': el') + ' grupo sanguíneo es ')),
     fila('Celular', esc(p.telefono || ''), corr((mio ? 'Mi celular es ' : 'El celular de ' + p.nombre + ' es ')))]);
-  h += grupo('Salud', [
-    fila('Enfermedades', esc(otras.map((c) => c.nombre).join(', ')), corr((mio ? 'Tengo ' : p.nombre + ' tiene '))),
-    fila('Alergias', esc(alergias.map((c) => c.nombre).join(', ')), corr((mio ? 'Soy alérgico a ' : p.nombre + ' es alérgica a ')))]);
-  h += grupo('Remedios', (trats.length ? trats.map((t) => fila(t.frecuencia || 'Remedio', esc([t.medicamento, t.dosis].filter(Boolean).join(' ')), corr('Quiero cambiar ' + t.medicamento + ': '))) : [fila('Remedios que toma', '<span class="nose">Ninguno cargado</span>', corr((mio ? 'Tomo ' : p.nombre + ' toma ')))]));
+  h += grupo('Salud', alergias.map((c) => fila('Alergia', '<span class="alerg">' + esc([c.nombre, c.detalle].filter(Boolean).join(' · ')) + '</span>', corr('Quiero corregir la alergia a ' + c.nombre + ': ')))
+    .concat(otras.map((c) => fila({ enfermedad: 'Enfermedad', otra: 'Otro dato' }[c.tipo] || 'Enfermedad', esc([c.nombre, c.detalle].filter(Boolean).join(' · ')), corr('Quiero corregir ' + c.nombre + ': '))))
+    .concat(conds.length ? [] : [fila('Enfermedades y alergias', '<span class="nose">Nada cargado</span>', corr(mio ? 'Tengo ' : p.nombre + ' tiene '))]));
+  const tareaDe = (tr) => delPac('tareas').find((t) => t.origen_tratamiento_id === tr.id && t.tipo === 'dar_remedio' && activa(t));
+  h += grupo('Remedios que toma', (trats.length ? trats.map((t) => fila(tareaDe(t) ? freqTexto(tareaDe(t)) + ' · ' + respCorto(tareaDe(t).responsable_colaborador_id) : t.frecuencia || 'Remedio', esc([t.medicamento, t.dosis].filter(Boolean).join(' ')), corr('Quiero cambiar ' + t.medicamento + ': '))) : [fila('Remedios que toma', '<span class="nose">Ninguno cargado</span>', corr((mio ? 'Tomo ' : p.nombre + ' toma ')))]));
   h += grupo('Cobertura', cobs.length ? cobs.map((c) => { const pl = byId('planes', c.plan_id) || {}; const en = byId('entidades_cobertura', pl.entidad_id) || {}; return fila(c.nro_afiliado ? 'N.º ' + c.nro_afiliado : 'Obra social o prepaga', esc([en.nombre, pl.nombre && pl.nombre !== 'Sin plan' ? pl.nombre : null].filter(Boolean).join(' · ')), corr('Quiero corregir la cobertura: ')); }) : [fila('Obra social o prepaga', '', corr((mio ? 'Mi obra social es ' : 'La obra social de ' + p.nombre + ' es ')))]);
   h += grupo('Médicos', meds.length ? meds.map((pm) => { const m = byId('medicos', pm.medico_id) || {}; return fila([nomEsp(pm.especialidad_id), nomInst(pm.institucion_id), pm.es_cabecera ? 'de cabecera' : null].filter(Boolean).join(' · ') || 'Médico', esc(nomMedico(m)), 'data-a="sheet" data-v="medico" data-id="' + esc(pm.id) + '"'); }) : [fila('Médicos', '<span class="nose">Ninguno todavía</span>', corr((mio ? 'Mi médico de cabecera es ' : 'El médico de cabecera de ' + p.nombre + ' es ')))]);
   h += grupo('A quién llamar', conts.length ? conts.map((c) => fila([c.vinculo, c.telefono].filter(Boolean).join(' · '), esc(c.nombre), corr('Quiero cambiar el contacto de emergencia ' + c.nombre + ': '))) : [fila('Contacto de emergencia', '', corr('En una emergencia hay que llamar a '))]);
-  h += grupo('Quién ayuda', colabs().map((c) => fila(c.vinculo === 'titular' ? 'Su propio perfil' : [VINC_CORTO[c.vinculo] || VINCULOS[c.vinculo] || 'Ayuda', c.alcance === 'solo_tareas' ? 'solo tareas y compras' : null].filter(Boolean).join(' · '), esc(c.nombre) + (esMio(c.id) ? ' <span class="nose">(vos)</span>' : ''), 'data-a="sheet" data-v="colab" data-id="' + esc(c.id) + '"')).concat(['<button class="mrow" data-a="sheet" data-v="nuevoColab"><span class="grow"><span class="mv">+ Sumar a alguien que ayude</span></span></button>']));
-  h += grupo('Más', [
-    '<button class="mrow" data-a="ir" data-v="compras"><span class="grow"><span class="mv">Compras y gastos</span></span>' + svg('right', 18, 2.2) + '</button>',
-    '<button class="mrow" data-a="ir" data-v="tareas"><span class="grow"><span class="mv">Todas las tareas</span></span>' + svg('right', 18, 2.2) + '</button>',
-    '<button class="mrow" data-a="sheet" data-v="ajustes"><span class="grow"><span class="mv">Tu cuenta y ajustes</span><span class="mk">' + esc(quien()) + '</span></span>' + svg('right', 18, 2.2) + '</button>']);
+  h += grupo('Quién ayuda', colabs().map((c) => fila(c.vinculo === 'titular' ? 'Su propio perfil' : [VINC_CORTO[c.vinculo] || VINCULOS[c.vinculo] || 'Ayuda', c.permiso === 'admin' ? 'Administra' : c.permiso === 'lector' ? 'Solo mira' : 'Carga y edita', c.alcance === 'solo_tareas' ? 'solo tareas' : null].filter(Boolean).join(' · '), esc(c.nombre) + (esMio(c.id) ? ' <span class="nose">(vos)</span>' : ''), 'data-a="sheet" data-v="colab" data-id="' + esc(c.id) + '"')).concat(['<button class="mrow" data-a="sheet" data-v="nuevoColab"><span class="grow"><span class="mv" style="font-weight:500">Sumar a alguien</span></span>' + svg('plus', 20, 2.2) + '</button>']));
+  const u = usuarioActual() || {}; const cons = (t) => S.data.consentimientos.some((c) => c.usuario_id === S.usuario && c.tipo === t && !c.revocado_at);
+  const ir = (t, a) => '<button class="mrow" ' + a + '><span class="grow"><span class="mv">' + t + '</span></span>' + svg('right', 18, 2.2) + '</button>';
+  h += grupo('De vos', [
+    fila('Tu cuenta', esc(quien()), 'data-a="sheet" data-v="ajustes"'),
+    fila('Entender lo que contás con IA', cons('uso_ia') ? 'Permitido' : 'No permitido', 'data-a="toggleConsent" data-v="uso_ia"'),
+    fila('Buscar turnos en tu Gmail', permisoMail() ? 'Permitido' : 'No permitido', permisoMail() ? 'data-a="toggleConsent" data-v="lectura_mail"' : 'data-a="buscarMail"'),
+    fila('Avisos', u.acepta_avisos ? 'Sí, lo importante' : 'No', 'data-a="toggleAvisos"'),
+    fila('Planilla de la base de datos', S.cfg && S.cfg.url ? 'Conectada' : 'Sin conectar', S.cfg && S.cfg.url ? 'data-a="abrirPlanilla"' : 'data-a="sheet" data-v="ajustes"')]);
+  h += grupo('Más', [ir('Compras y gastos', 'data-a="ir" data-v="compras"'), ir('Todas las tareas', 'data-a="ir" data-v="tareas"')]);
   return h;
 }
 const fechaCorta = (s) => { const d = diffDays(s, hoy()); return d === 0 ? 'Hoy' : d === -1 ? 'Ayer' : d > -7 ? cap(DIAS_C[parseISO(s).getDay()]) : parseISO(s).getDate() + ' ' + MESES[parseISO(s).getMonth()].slice(0, 3); };
@@ -2235,6 +2249,13 @@ document.addEventListener('click', async (ev) => {
     case 'abrirAsist': S.sheet = null; S.stack = []; if (S.view !== 'cargar') S.prevView = S.view; S.view = 'cargar'; location.hash = '#cargar'; render(); { const el = document.getElementById('chatInput'); if (el && b.classList.contains('askbar')) el.focus(); } scrollEnd(); break;
     case 'cerrarAsist': location.hash = '#' + (S.prevView && S.prevView !== 'cargar' ? S.prevView : 'inicio'); break;
     case 'corregir': { S.sheet = null; S.stack = []; if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); S.prevView = S.view; S.view = 'cargar'; location.hash = '#cargar'; render(); const el = document.getElementById('chatInput'); if (el) { el.value = v; el.focus(); try { el.setSelectionRange(v.length, v.length); } catch (e) {} } break; }
+    case 'toggleConsent': {
+      const c = S.data.consentimientos.find((x) => x.usuario_id === S.usuario && x.tipo === v && !x.revocado_at);
+      if (c) { await upd('consentimientos', c.id, { revocado_at: new Date().toISOString() }); toast(v === 'lectura_mail' ? 'Listo, ya no reviso tu mail.' : 'Listo, ya no uso IA para entender lo que contás.'); }
+      else { await add('consentimientos', { usuario_id: S.usuario, tipo: v, version: '2026-12', aceptado_at: new Date().toISOString(), revocado_at: null }); toast('Listo, permitido.'); }
+      if (v === 'lectura_mail') { S.mailProp = null; } render(); break; }
+    case 'toggleAvisos': { const u = usuarioActual(); if (!u) break; await upd('usuarios', u.id, { acepta_avisos: !u.acepta_avisos }); toast(u.acepta_avisos ? 'Listo, no te mandamos avisos.' : 'Listo, te avisamos lo importante.'); break; }
+    case 'abrirPlanilla': if (S.cfg && S.cfg.url) window.open(S.cfg.url, '_blank', 'noopener'); break;
     case 'agvista': S.agvista = v; render(); toTop(); break;
     case 'voyYo': { if (necesitaQuien()) break; await upd('eventos', id, { acompanante_colaborador_id: await yoId() }); toast('Listo, vas vos. Le avisamos a la familia.'); break; }
     case 'guardarColab': { const vi = rval('cbVinc'); const al = rval('cbAlc'); await upd('colaboradores', id, { ...(vi ? { vinculo: vi } : {}), ...(al ? { alcance: al } : {}) }); S.sheet = S.stack.pop() || null; toast('Guardado.'); render(); break; }

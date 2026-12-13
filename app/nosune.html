@@ -790,6 +790,13 @@ function renderTareas() {
   const rel = f === hoy() ? 'Hoy' : f === addDays(hoy(), 1) ? 'Mañana' : f === addDays(hoy(), -1) ? 'Ayer' : cap(DIAS[parseISO(f).getDay()]);
   let h = '<div class="row between"><span class="h1">Tareas</span><button class="toggle" data-a="mine" aria-pressed="' + S.mine + '">Solo lo mío</button></div>'
     + '<div class="row"><button class="chip-sm" data-a="dia" data-v="-1" aria-label="Día anterior">' + svg('back', 22) + '</button><div class="grow" style="text-align:center"><b>' + esc(rel) + '</b><div class="sub">' + parseISO(f).getDate() + ' de ' + MESES[parseISO(f).getMonth()] + '</div></div><button class="chip-sm" data-a="dia" data-v="1" aria-label="Día siguiente" style="transform:scaleX(-1)">' + svg('back', 22) + '</button></div>';
+  // Turnos o estudios que hay que pedir: hoy se ven los pendientes sin fecha o vencidos; otro día, los que vencen ese día.
+  let ped = aPedir().filter((t) => (f === hoy() ? !t.vence_at || fechaDe(t.vence_at) <= f : fechaDe(t.vence_at) === f));
+  if (S.mine) ped = ped.filter((t) => esMio(t.responsable_colaborador_id) || (!t.responsable_colaborador_id));
+  if (ped.length) h += '<span class="h2">Turnos para pedir</span>' + ped.map((t) => '<div class="card acc c-blue"><span class="big">' + esc(t.titulo) + '</span>'
+    + (t.descripcion ? '<span class="sub">' + esc(t.descripcion) + '</span>' : '') + '<span class="sub">' + esc([t.vence_at ? 'Pedirlo antes del ' + fechaLarga(fechaDe(t.vence_at)) : null, respTexto(t.responsable_colaborador_id)].filter(Boolean).join(' · ')) + '</span>'
+    + '<div class="row">' + (t.estado === 'libre' ? '<button class="btn dark small grow" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button>' : '') + '<button class="btn ghost small grow" data-a="sheet" data-v="turno" data-id="" data-tarea="' + esc(t.id) + '">Ya lo pedí</button></div></div>').join('')
+    + (oc.length ? '<span class="h2">Del día</span>' : '');
   h += oc.length ? oc.map((o) => {
     const t = o.t; const r = hechaOc(o); const key = regId(t.id, o.fp);
     const done = r && r.estado === 'hecha'; const skip = r && r.estado === 'omitida';
@@ -808,7 +815,7 @@ function renderTareas() {
       x += '<button class="btn link" style="align-self:flex-start" data-a="omitir" data-id="' + esc(t.id) + '" data-v="' + esc(o.fp) + '">No se hizo</button>';
     }
     return x + '</div>';
-  }).join('') : '<p class="empty">' + (S.mine ? 'No tenés tareas este día.' : 'No hay tareas para este día.') + '</p>';
+  }).join('') : (ped.length ? '' : '<p class="empty">' + (S.mine ? 'No tenés tareas este día.' : 'No hay tareas para este día.') + '</p>');
   const notas = delPac('notas_parte').filter((n) => n.fecha === f).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   h += '<section class="card"><span class="h2">Cómo estuvo ' + (f === hoy() ? 'hoy' : 'ese día') + '</span>'
     + notas.map((n) => { const d = new Date(n.created_at); return '<div><span class="sub">' + esc(nombreColab(n.autor_colaborador_id) || 'Alguien') + (isNaN(d) ? '' : ' · ' + z2(d.getHours()) + ':' + z2(d.getMinutes())) + '</span><div>' + esc(n.texto) + '</div></div>'; }).join('')
@@ -1185,10 +1192,20 @@ function sheetTurno(s) {
     + (t ? '' : '<label class="f">Si falta pedirlo, ¿quién se encarga?' + colabSelect('tResp', yo() ? yo().id : '') + '</label>')
     + '<label class="f">¿Quién acompaña?' + colabSelect('tAcomp', '', 'Nadie todavía') + '</label><button class="btn" data-a="guardarTurno">Guardar</button>';
 }
+const TIPO_TAREA_FORM = { dar_remedio: 'Remedio', sacar_turno: 'Pedir un turno', tomar_control: TIPO_TAREA.tomar_control, actividad: TIPO_TAREA.actividad, tramite_prepaga: TIPO_TAREA.tramite_prepaga, otra: TIPO_TAREA.otra };
 function sheetTarea() {
-  const dias = S.onb.dias || []; const fr = S.onb.freq || 'diaria';
+  const dias = S.onb.dias || []; const fr = S.onb.freq || 'diaria'; const tt = S.onb.ttipo || 'dar_remedio';
+  const tipoSel = '<label class="f">¿Qué es?<select id="taTipo">' + Object.entries(TIPO_TAREA_FORM).map(([k, l]) => opt(k, l, tt)).join('') + '</select></label>';
+  if (tt === 'sacar_turno') {
+    return sheetHead('Agregar una tarea') + tipoSel
+      + inp('taEsp', '¿Con qué especialidad?', '', 'text', 'Ej.: Traumatología') + inp('taMed', 'Médico (opcional)', '', 'text', 'Ej.: Dr. Herrera', 'dlMed') + listaMedicos()
+      + inp('taMot', 'Motivo (opcional)', '', 'text', 'Ej.: por el dolor de rodilla')
+      + '<label class="f">¿Hasta cuándo hay que pedirlo? (opcional)<input type="date" id="taPara" min="' + hoy() + '"></label>'
+      + '<span class="hint">Queda en Tareas y en Turnos → Falta pedir. Cuando tenga fecha, cargás el turno desde ahí.</span>'
+      + '<label class="f">¿A quién le toca?' + colabSelect('taResp', yo() ? yo().id : '') + '</label><button class="btn" data-a="guardarTarea">Guardar</button>';
+  }
   return sheetHead('Agregar una tarea') + inp('taTit', '¿Qué hay que hacer?', '', 'text', 'Ej.: Enalapril 10 mg')
-    + '<label class="f">¿Qué es?<select id="taTipo">' + Object.entries(TIPO_TAREA).map(([k, l]) => opt(k, l, S.onb.ttipo || 'dar_remedio')).join('') + '</select></label>'
+    + tipoSel
     + ((S.onb.ttipo || 'dar_remedio') === 'dar_remedio' ? inp('taDosis', 'Dosis (opcional)', '', 'text', 'Ej.: 10 mg, un comprimido') + '<span class="hint">Queda también en "Remedios que toma" de la ficha de emergencia.</span>' : '')
     + '<label class="f">¿Cada cuánto?<select id="taFreq">' + opt('diaria', 'Todos los días', fr) + opt('semanal', 'Algunos días de la semana', fr) + opt('mensual', 'Una vez por mes', fr) + opt('una_vez', 'Una sola vez', fr) + '</select></label>'
     + (fr === 'semanal' ? '<div class="days" role="group" aria-label="Días">' + DIAS_C.map((d, i) => '<button data-a="dia7" data-v="' + i + '" aria-pressed="' + dias.includes(i) + '">' + d + '</button>').join('') + '</div>' : '')
@@ -1537,6 +1554,14 @@ document.addEventListener('click', async (ev) => {
     case 'guardarTarea': {
       if (necesitaQuien()) break;
       const fr = val('taFreq') || 'diaria'; const t = val('taTit'); const tipo = val('taTipo') || 'otra';
+      if (tipo === 'sacar_turno') {
+        const esp = val('taEsp'); const med = val('taMed'); if (!esp && !med) { toast('Escribí la especialidad o el médico.'); break; }
+        const cid = await nuevaCarga('manual', 'formulario', 'Tarea cargada a mano');
+        const espId = await asegurar('especialidades', esp); const medId = await asegurarMedico(med, { especialidad_id: espId });
+        const r = await crearTarea({ tipo: 'sacar_turno', modo: 'unica', titulo: 'Pedir turno con ' + (esp || med), descripcion: val('taMot') || null, vence_at: val('taPara') || null, responsable_colaborador_id: val('taResp') || null, especialidad_id: espId, medico_id: medId, origen_carga_id: cid });
+        if (r) { S.sheet = null; toast('Listo: quedó en Tareas y en Turnos → Falta pedir.'); render(); }
+        break;
+      }
       if (!t) { toast('Escribí qué hay que hacer.'); break; }
       if (fr === 'semanal' && !(S.onb.dias || []).length) { toast('Elegí al menos un día.'); break; }
       const hasta = fr !== 'una_vez' && S.onb.fin === 'si' ? val('taHasta') : '';

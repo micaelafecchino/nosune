@@ -239,6 +239,10 @@ textarea { resize: none; }
 .leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--muted); }
 .leyenda span { display: flex; align-items: center; gap: 6px; }
 .leyenda i { width: 18px; height: 6px; border-radius: 3px; background: var(--c); display: inline-block; }
+.pq { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.foco .pq { font-family: var(--display); font-size: 22px; letter-spacing: -0.01em; }
+.bub.prop { display: flex; flex-direction: column; gap: 8px; }
+.bub.prop .kicker, .foco .kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .blq { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 6px 16px 8px; box-shadow: 0 2px 10px rgba(23,20,43,.05); cursor: pointer; }
 .blq:active { transform: scale(.99); }
 .blqh { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px; font-weight: 700; font-size: 15px; color: var(--muted); }
@@ -262,6 +266,15 @@ textarea { resize: none; }
 .sugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .sug { font: inherit; font-size: 16px; font-weight: 700; min-height: 104px; padding: 14px 6px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; line-height: 1.15; }
 .sug .ico { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--cs); color: var(--c); }
+.starters { display: flex; flex-direction: column; gap: 10px; }
+.starter { font: inherit; display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; min-height: 84px; }
+.starter b { display: block; font-size: 19px; }
+.starter .sub { display: block; font-size: 15px; color: var(--muted); margin-top: 2px; }
+.starter .ico { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--cs); color: var(--c); }
+.starter > svg { flex: none; color: var(--muted); }
+.starter:active { transform: scale(.99); }
+.sugtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.linkbtn { font: inherit; font-size: 16px; font-weight: 700; background: none; border: none; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; cursor: pointer; }
 .sug:active { transform: scale(.98); }
 nav.tabs a.plus span { position: relative; }
 nav.tabs a.plus .dot { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 999px; background: var(--coral); border: 3px solid var(--surface); }
@@ -372,6 +385,8 @@ ICON.users = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0
 ICON.shield = '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>';
 ICON.heart = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>';
 ICON.bell = '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
+ICON.ask = '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.2-.8.7-.8 1.2M12 15.6v.1"/>';
+ICON.doc = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>';
 ICON.right = '<path d="M9 6l6 6-6 6"/>';
 ICON.down = '<path d="M6 9l6 6 6-6"/>';
 ICON.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>';
@@ -667,12 +682,12 @@ function render() {
 // Globo temporal del asistente sobre su botón: invita a contar novedades, o avisa que encontró algo en el mail.
 function renderBurbuja(onb) {
   if (onb || S.sheet || S.view !== 'inicio' || !S.ready || !paciente()) return '';
-  const pm = propMail(); const key = pm ? 'mail:' + pm.items.length : 'novedad';
+  const pm = propMail(); const key = pm ? 'mail:' + JSON.stringify(pm.items[0]) : 'novedad';
   S.bubbleSeen = S.bubbleSeen || {};
   if (!S.bubbleSeen[key]) { S.bubbleSeen[key] = 1; S.bubbleUntil = Date.now() + 9000; clearTimeout(S.bubbleT); S.bubbleT = setTimeout(render, 9100); }
   if (!(Date.now() < (S.bubbleUntil || 0))) return '';
   const p = paciente();
-  const txt = pm ? '<b>Encontré ' + pm.items.length + (pm.items.length === 1 ? ' cosa' : ' cosas') + ' en tu mail</b><span>Turnos o estudios para cargar. Tocá para verlos.</span>'
+  const txt = pm ? '<b>' + esc(fraseMail(pm.items[0])) + '</b><span>' + (pm.items.length > 1 ? 'Y ' + (pm.items.length - 1) + ' cosa' + (pm.items.length > 2 ? 's' : '') + ' más de tu mail. ' : '') + 'Tocá para responder.</span>'
     : '<b>¿Alguna novedad' + (esMiPerfil(p) ? '' : ' de ' + esc(p.nombre)) + '?</b><span>Contámela acá y la ordeno.</span>';
   return '<div class="burbuja" role="status"><a href="#cargar" class="grow">' + txt + '</a><button class="iconbtn" data-a="burbujaNo" aria-label="Cerrar">' + svg('x', 18, 2.4) + '</button></div>';
 }
@@ -859,7 +874,7 @@ const paraOtros = () => {
 function enFoco() {
   const p = paciente(); const f = hoy(); const cards = [];
   const pm = propMail();
-  if (pm) cards.push('<div class="foco c-blue"><span class="kicker">' + svg('mail', 18) + ' De tu mail</span><span class="big">Encontré ' + pm.items.length + (pm.items.length === 1 ? ' cosa' : ' cosas') + ' para cargar</span><span class="sub">' + esc(pm.items.map((it) => itemTexto(it)[2]).slice(0, 3).join(' · ')) + '</span><a class="btn" href="#cargar">Revisar</a></div>');
+  if (pm) pm.items.slice(0, 3).forEach((it, k) => cards.push(propuestaHtml(it, k, 'foco c-blue')));
   sinContar().slice(0, 2).forEach((e) => cards.push('<div class="foco hero"><span class="kicker">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">' + (esMiPerfil(p) ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + esc(p.nombre) + ' en ') + esc(tituloEvento(e)) + '?</span><button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></div>'));
   const prox = proximos()[0];
   if (prox) {
@@ -920,7 +935,6 @@ function aPedirCard(t) {
 function renderTurnos() {
   const tabs = [['proximos', 'Próximos'], ['anteriores', 'Anteriores'], ['medicos', 'Médicos']];
   let h = '<span class="h1">Turnos</span><div class="seg" role="group" aria-label="Turnos">' + tabs.map(([id, l]) => '<button data-a="ttab" data-v="' + id + '" aria-pressed="' + (S.turnosTab === id) + '">' + l + '</button>').join('') + '</div>';
-  if (S.turnosTab === 'proximos') h += botonMail();
   if (S.turnosTab === 'medicos') {
     const pms = delPac('paciente_medicos').slice().sort((a, b) => (b.es_cabecera ? 1 : 0) - (a.es_cabecera ? 1 : 0));
     h += pms.length ? pms.map((pm) => {
@@ -1076,7 +1090,7 @@ function newChat(eventoId) {
   const p = paciente(); const e = eventoId ? byId('eventos', eventoId) : null;
   S.chat = { eventoId: e ? e.id : null, phase: 'idle', msgs: [{ who: 'bot', text: e
     ? 'Contame cómo le fue a ' + p.nombre + ' en ' + tituloEvento(e) + ' (' + fechaLarga(fechaDe(e.fecha_hora)) + '). Escribilo o dictalo como se lo contarías a tus hermanos: qué dijo el médico, si cambió algún remedio, si pidió estudios o un próximo turno.'
-    : 'Hola, soy tu asistente. Contame lo que quieras cargar' + (esMiPerfil(p) ? '' : ' de ' + p.nombre) + ' —un turno, un remedio, una compra, un gasto o cómo está hoy— y lo ordeno. También podés preguntarme lo que necesites.' }], result: null, hist: [], pregunta: null, nPreg: 0, ctl: null };
+    : 'Hola, soy tu asistente. ¿Querés cargar algo' + (esMiPerfil(p) ? '' : ' de ' + p.nombre) + ' o consultar algo? Elegí abajo o escribime.' }], result: null, hist: [], pregunta: null, nPreg: 0, ctl: null };
   S.chat.hist.push({ de: 'nosune', texto: S.chat.msgs[0].text });
 }
 const ITEM_TIPOS = ['ficha', 'cobertura', 'contacto', 'quitar', 'resultado', 'consulta', 'actualizar_turno', 'turno', 'sacar_turno', 'estudio', 'tratamiento', 'tarea', 'compra', 'medico', 'condicion', 'gasto', 'nota'];
@@ -1103,7 +1117,17 @@ function itemTexto(it) {
     default: return ['?', it.tipo, '', ''];
   }
 }
-const SUGERENCIAS = [['cal', 'c-blue', 'Un turno', 'Quiero cargar un turno'], ['check', 'c-teal', 'Un remedio', 'Le dieron un remedio nuevo'], ['bag', 'c-amber', 'Una compra', 'Quiero anotar una compra o un gasto']];
+const SUGERENCIAS = {
+  cargar: [['cal', 'c-blue', 'Un turno', 'Quiero cargar un turno'], ['doc', 'c-violet', 'Un estudio', 'Quiero cargar un estudio'], ['check', 'c-teal', 'Un remedio', 'Le dieron un remedio nuevo'], ['bag', 'c-amber', 'Una compra', 'Quiero anotar una compra'], ['money', 'c-coral', 'Un gasto', 'Quiero anotar un gasto'], ['heart', 'c-pink', 'Cómo está', 'Quiero contar cómo está hoy']],
+  consultar: [['cal', 'c-blue', 'Turnos', '¿Qué turnos hay próximamente?'], ['doc', 'c-violet', 'Estudios', '¿Qué estudios hay pendientes y cuáles ya tienen resultado?'], ['check', 'c-teal', 'Tareas', '¿Qué tareas hay pendientes esta semana y quién las hace?'], ['heart', 'c-pink', 'Remedios', '¿Qué remedios toma y en qué horarios?'], ['bag', 'c-amber', 'Compras', '¿Qué hay que comprar?'], ['money', 'c-coral', 'Gastos', '¿Cuánto se gastó este mes?']]
+};
+const STARTERS = [['cargar', 'plus', 'c-blue', 'Cargar algo', 'Un turno, un estudio, un remedio, una compra…'], ['consultar', 'ask', 'c-teal', 'Consultar algo', 'Turnos, estudios, tareas, remedios…']];
+function sugerenciasHtml() {
+  const m = S.sugModo;
+  if (!m) return '<div class="starters">' + STARTERS.map(([k, ic, c2, t, sub]) => '<button class="starter ' + c2 + '" data-a="sugModo" data-v="' + k + '"><span class="ico">' + svg(ic, 28, 2.2) + '</span><span class="grow"><b>' + esc(t) + '</b><span class="sub">' + esc(sub) + '</span></span>' + svg('right', 22, 2.2) + '</button>').join('') + '</div>';
+  return '<div class="sugtop"><button class="linkbtn" data-a="sugModo" data-v="">' + svg('back', 20, 2.2) + ' Volver</button><span class="kicker">' + (m === 'cargar' ? '¿Qué querés cargar?' : '¿Qué querés consultar?') + '</span></div>'
+    + '<div class="sugs">' + SUGERENCIAS[m].map(([ic, c2, t, v]) => '<button class="sug ' + c2 + '" data-a="sug" data-v="' + esc(v) + '"><span class="ico">' + svg(ic, 26) + '</span>' + esc(t) + '</button>').join('') + '</div>';
+}
 function renderCargar() {
   if (!S.chat) newChat(null);
   const c = S.chat; const nuevo = c.msgs.length === 1 && c.phase === 'idle';
@@ -1117,10 +1141,10 @@ function renderCargar() {
   if (c.phase === 'thinking' || c.phase === 'saving') h += '<div class="bub bot" aria-label="Pensando"><span class="thinking"><i></i><i></i><i></i></span></div>';
   h += '</div>';
   const pm = propMail();
-  if (nuevo && pm) h += '<div class="bub bot card"><span>Revisé tu mail y encontré esto para cargar:</span>' + pm.items.map((it) => { const [ic, k, t, sb] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (sb ? '<br><span class="sub">' + esc(sb) + '</span>' : '') + (it.asunto ? '<br><span class="hint">Del mail: ' + esc(it.asunto) + '</span>' : '') + '</span></div>'; }).join('')
-    + '<div class="row"><button class="btn grow" data-a="mailProp">Revisar y guardar</button><button class="btn ghost" data-a="mailNo">Ahora no</button></div></div>';
-  if (nuevo) h += '<div class="sugs">' + SUGERENCIAS.map(([ic, c2, t, v]) => '<button class="sug ' + c2 + '" data-a="sug" data-v="' + esc(v) + '"><span class="ico">' + svg(ic, 26) + '</span>' + esc(t) + '</button>').join('') + '</div>'
-    + (permisoMail() ? (S.mailBusy ? '<span class="hint" style="text-align:center">Revisando tu mail…</span>' : '<button class="btn link" data-a="buscarMail">' + svg('mail', 20) + ' Buscar en mi mail ahora</button>') : botonMail());
+  if (nuevo && pm) h += pm.items.map((it, k) => propuestaHtml(it, k, 'bub bot card prop')).join('');
+  if (nuevo) h += sugerenciasHtml()
+    + (S.mcp && !permisoMail() && !LS.get('mailOfertaNo', false) ? '<div class="bub bot card prop"><span class="kicker">' + svg('mail', 16) + ' Tu mail</span><span class="pq">¿Querés que revise tu mail para encontrar turnos y resultados y te ofrezca cargarlos?</span><div class="row"><button class="btn grow" data-a="buscarMail">Sí, revisalo</button><button class="btn ghost" data-a="mailOfertaNo">No, gracias</button></div></div>' : '')
+    + (permisoMail() && S.mailBusy ? '<span class="hint" style="text-align:center">' + svg('mail', 16) + ' Revisando tu mail…</span>' : '');
   return h;
 }
 function renderComposer() {
@@ -1411,7 +1435,6 @@ async function guardarItem(it, ctx) {
 const GMAIL = 'Gmail';
 const permisoMail = () => S.data.consentimientos.some((c) => c.usuario_id === S.usuario && c.tipo === 'lectura_mail' && !c.revocado_at);
 const mailsVistos = () => new Set(S.data.cargas.filter((c) => c.canal === 'mail' && c.preguntas && Array.isArray(c.preguntas.mails)).flatMap((c) => c.preguntas.mails.map((m) => m.id)));
-const botonMail = () => '<button class="tile c-blue mailtile" data-a="buscarMail"><span class="ico c-blue">' + svg('mail', 24) + '</span><span class="grow"><b>Buscar turnos y estudios en mi mail</b><span class="sub">Confirmaciones, recordatorios y resultados. Revisás todo antes de guardar.</span></span>' + svg('right', 22) + '</button>';
 const payloadDe = (r) => (r && r.payload !== undefined ? r.payload : r) || {};
 function errorMail(e) {
   const code = e && e.code;
@@ -1478,16 +1501,68 @@ async function buscarEnMail() {
   } finally { S.mailBusy = false; }
   render(); scrollEnd();
 }
-// El asistente revisa el mail solo (cada 6 horas como mucho) y, si encuentra algo, lo propone.
+// El asistente revisa el mail solo cada vez que abrís la app (como mucho cada 30 minutos) y, si encuentra
+// un turno o un estudio que no está cargado, te lo ofrece de a uno: "¿Lo agrego?".
+const MAIL_CADA = 30 * 60 * 1000;
+const keyProp = () => 'mailProp.' + S.usuario + '.' + (paciente() || {}).id;
+function guardarProp() { const pm = propMail(); LS.set(keyProp(), pm && pm.items.length ? pm : null); }
 async function revisarMailSolo() {
   const p = paciente();
   if (S.mailBusy || !p || !S.ready || !S.usuario || !permisoMail() || !S.mcp || !S.sample || enOnboarding()) return;
-  const k = 'mailRev.' + S.usuario + '.' + p.id; if (Date.now() - LS.get(k, 0) < 6 * 3600 * 1000) return;
+  if (!propMail()) { const g = LS.get(keyProp(), null); if (g && g.pacienteId === p.id && g.items && g.items.length) { S.mailProp = g; render(); } }
+  const k = 'mailRev.' + S.usuario + '.' + p.id; if (Date.now() - LS.get(k, 0) < MAIL_CADA) return;
   S.mailBusy = true; LS.set(k, Date.now());
   try {
     const r = await analizarMail(p);
-    if (r.items.length && paciente() && paciente().id === p.id) { S.mailProp = { pacienteId: p.id, ...r }; render(); }
+    if (r.items.length && paciente() && paciente().id === p.id) {
+      const prev = propMail(); const ya = new Set(prev ? prev.items.map((i) => JSON.stringify(i)) : []);
+      const items = (prev ? prev.items : []).concat(r.items.filter((i) => !ya.has(JSON.stringify(i))));
+      const mails = (prev ? prev.mails : []).concat(r.mails.filter((m) => !(prev && prev.mails.some((x) => x.id === m.id))));
+      S.mailProp = { pacienteId: p.id, items, mails, texto: r.texto }; guardarProp(); render();
+    }
   } catch (e) { /* lo intenta más tarde */ } finally { S.mailBusy = false; }
+}
+// La pregunta que hace el asistente por cada cosa que encontró.
+function fraseMail(it) {
+  const cuando = (f, h) => (validDate(f) ? 'el ' + fechaLarga(f) : '') + (horaOk(h) ? ' a las ' + horaOk(h) : '');
+  if (it.tipo === 'turno') {
+    const que = it.tipoEvento === 'estudio' ? 'un turno para ' + (it.especialidad || 'un estudio') : 'un turno con ' + (it.medico && !it.especialidad ? it.medico : (it.especialidad || 'el médico')).replace(/^(dr|dra)\b\.?/i, (m) => m);
+    return 'Encontré ' + que + ' ' + cuando(it.fecha, it.hora) + (it.institucion ? ', en ' + it.institucion : '') + '. ¿Lo agrego?';
+  }
+  if (it.tipo === 'actualizar_turno') {
+    const e = byId('eventos', it.eventoId); const t = e ? tituloEvento(e) : 'un turno';
+    if (it.cancelado) return 'Se canceló el turno de ' + t + (e ? ' del ' + fechaLarga(fechaDe(e.fecha_hora)) : '') + '. ¿Lo marco como cancelado?';
+    if (it.fecha || it.hora) return 'El turno de ' + t + ' cambió: ahora es ' + cuando(it.fecha || (e ? fechaDe(e.fecha_hora) : ''), it.hora) + '. ¿Lo actualizo?';
+    return 'Hay indicaciones nuevas para el turno de ' + t + ': ' + (it.indicaciones || '') + '. ¿Las agrego?';
+  }
+  if (it.tipo === 'resultado') return 'Ya está el resultado de ' + (it.nombre || 'un estudio') + (it.institucion ? ' (' + it.institucion + ')' : '') + '. ¿Lo marco como listo?';
+  return '¿Agrego esto? ' + itemTexto(it).slice(1).join(' — ');
+}
+const ICO_MAIL = (it) => (it.tipo === 'resultado' ? 'check' : 'cal');
+function propuestaHtml(it, k, cls) {
+  return '<div class="' + cls + '"><span class="kicker">' + svg('mail', 16) + ' De tu mail' + (it.asunto ? ' · ' + esc(it.asunto) : '') + '</span><span class="pq">' + esc(fraseMail(it)) + '</span>'
+    + '<div class="row"><button class="btn grow" data-a="mailSi" data-v="' + k + '">Sí, agregalo</button><button class="btn ghost" data-a="mailNo" data-v="' + k + '">No</button></div>'
+    + '<button class="btn link small" data-a="mailVer" data-v="' + k + '">Cambiar algo antes</button></div>';
+}
+// Resuelve una propuesta. El mail queda marcado como visto cuando ya no le quedan propuestas.
+async function resolverMail(k, ok) {
+  const pm = propMail(); if (!pm || !pm.items[k]) return;
+  const it = pm.items[k]; pm.items.splice(k, 1);
+  const quedan = pm.items.some((x) => x.mail && x.mail === it.mail);
+  const m = pm.mails.find((x) => x.id === it.mail) || (it.mail ? { id: it.mail, asunto: it.asunto || '' } : null);
+  const marcar = m && !quedan ? [m] : [];
+  pm.mailsOk = pm.mailsOk || {}; if (ok && it.mail) pm.mailsOk[it.mail] = 1;
+  if (!pm.items.length) S.mailProp = null;
+  guardarProp(); render();
+  if (ok) {
+    const cargaId = await nuevaCarga(it.tipo === 'actualizar_turno' ? 'relato_turno' : 'novedad', 'mail', 'Del mail: ' + (it.asunto || ''), { preguntas: { mails: marcar } });
+    let r = null; try { r = await guardarItem(it, { cargaId, eventoId: null, medicoId: null }); } catch (e) { r = null; }
+    toast(r ? (it.tipo === 'resultado' ? 'Listo, marqué el resultado.' : it.tipo === 'actualizar_turno' ? 'Listo, actualicé el turno.' : 'Listo, agregué el turno.') : 'No se pudo guardar. Contáselo al asistente.');
+  } else if (marcar.length && !(pm.mailsOk || {})[it.mail]) {
+    await nuevaCarga('novedad', 'mail', 'Descartado del mail: ' + marcar[0].asunto, { estado: 'descartada', confirmada_at: null, preguntas: { mails: marcar } });
+  } else if (marcar.length) {
+    await nuevaCarga('novedad', 'mail', 'Del mail: ' + marcar[0].asunto, { preguntas: { mails: marcar } });
+  }
 }
 const propMail = () => (S.mailProp && paciente() && S.mailProp.pacienteId === paciente().id ? S.mailProp : null);
 async function guardarTodo() {
@@ -1566,7 +1641,7 @@ function renderSheet() {
       + '<button class="btn" data-a="nuevoPaciente">Agregar</button>';
   } else if (s.v === 'ajustes') {
     const ya = new Set(colabs().map((c) => c.usuario_id).filter(Boolean)); const otros = S.data.usuarios.filter((u) => !ya.has(u.id) && !u.deleted_at);
-    h += sheetHead('Ajustes') + renderBaseCard() + '<div class="card"><div class="row" style="align-items:center;gap:12px">' + avatar(quien()) + '<span class="grow"><span class="h2">' + esc(quien()) + '</span><br><span class="sub">' + (S.prueba ? 'Modo prueba: usás la app como esta persona.' : 'Entraste con tu cuenta. Lo que hagas queda a tu nombre.') + '</span></span></div>' + (S.prueba ? '<button class="btn ghost" data-a="finPrueba">Volver a mi usuario</button>' : '') + '<button class="btn ghost" data-a="nuevoUsuario">' + svg('plus', 20, 2.4) + ' Crear un usuario nuevo</button><button class="btn ghost" data-a="probarComo">' + (S.prueba ? 'Cambiar a otra persona' : 'Probar como otra persona') + '</button><button class="btn ghost danger" data-a="salir">Cerrar sesión</button></div>' + (permisoMail() ? '<div class="card"><span class="h2">Tu mail</span><span class="sub">Nosune puede buscar turnos y estudios en tu Gmail.</span><button class="btn ghost" data-a="buscarMail">Buscar ahora</button><button class="btn ghost danger" data-a="quitarMail">Quitar el permiso</button></div>' : '')
+    h += sheetHead('Ajustes') + renderBaseCard() + '<div class="card"><div class="row" style="align-items:center;gap:12px">' + avatar(quien()) + '<span class="grow"><span class="h2">' + esc(quien()) + '</span><br><span class="sub">' + (S.prueba ? 'Modo prueba: usás la app como esta persona.' : 'Entraste con tu cuenta. Lo que hagas queda a tu nombre.') + '</span></span></div>' + (S.prueba ? '<button class="btn ghost" data-a="finPrueba">Volver a mi usuario</button>' : '') + '<button class="btn ghost" data-a="nuevoUsuario">' + svg('plus', 20, 2.4) + ' Crear un usuario nuevo</button><button class="btn ghost" data-a="probarComo">' + (S.prueba ? 'Cambiar a otra persona' : 'Probar como otra persona') + '</button><button class="btn ghost danger" data-a="salir">Cerrar sesión</button></div>' + (permisoMail() ? '<div class="card"><span class="h2">Tu mail</span><span class="sub">Nosune puede buscar turnos y estudios en tu Gmail.</span><button class="btn ghost" data-a="mailAhora">Revisar ahora</button><button class="btn ghost danger" data-a="quitarMail">Quitar el permiso</button></div>' : '')
       + '<span class="h2">Quién ayuda con ' + esc(p.nombre) + '</span>' + colabs().map((c) => '<div class="card"><b>' + esc(c.nombre) + '</b><span class="sub">' + esc([VINCULOS[c.vinculo] || c.vinculo, PERMISOS[c.permiso] || c.permiso, ALCANCES[c.alcance] || c.alcance].join(' · ')) + '</span></div>').join('')
       + '<button class="dashed" data-a="sheet" data-v="nuevoColab">+ Sumar a alguien que ayude</button>' + renderEjemplosCard();
   } else if (s.v === 'nuevoColab') {
@@ -1873,7 +1948,8 @@ document.addEventListener('click', async (ev) => {
       S.onb.gastoDe = null; toast('Gasto anotado.'); render(); break;
     }
     case 'gastoNo': S.onb.gastoDe = null; render(); break;
-    case 'sug': enviar(v); break;
+    case 'sug': S.sugModo = null; enviar(v); break;
+    case 'sugModo': S.sugModo = v || null; render(); break;
     case 'ir': S.sheet = null; location.hash = '#' + v; break;
     case 'avisar': {
       const g = paraOtros(); const txt = mensajePara(id, g[id] || []);
@@ -1881,8 +1957,12 @@ document.addEventListener('click', async (ev) => {
       try { await navigator.clipboard.writeText(txt); toast('Copié el mensaje: pegalo en WhatsApp.'); } catch (e) { toast('No pude copiar el mensaje.'); }
       break;
     }
-    case 'mailProp': { const r = propMail(); if (!r) break; S.mailProp = null; newChat(null); mostrarMail(S.chat, r); if (location.hash !== '#cargar') location.hash = '#cargar'; render(); scrollEnd(); break; }
-    case 'mailNo': { const r = propMail(); if (!r) break; S.mailProp = null; await nuevaCarga('novedad', 'mail', 'Descartado del mail: ' + r.mails.map((m) => m.asunto).join(' · '), { estado: 'descartada', confirmada_at: null, preguntas: { mails: r.mails } }); toast('Listo, no te los vuelvo a mostrar.'); render(); break; }
+    case 'mailAhora': LS.set('mailRev.' + S.usuario + '.' + (paciente() || {}).id, 0); toast('Reviso tu mail y te aviso si encuentro algo.'); revisarMailSolo(); break;
+    case 'mailSi': await resolverMail(Number(v), true); break;
+    case 'mailNo': await resolverMail(Number(v), false); break;
+    case 'mailVer': { const pm = propMail(); const it = pm && pm.items[Number(v)]; if (!it) break; pm.items.splice(Number(v), 1); if (!pm.items.length) S.mailProp = null; guardarProp();
+      newChat(null); mostrarMail(S.chat, { items: [it], mails: it.mail ? [{ id: it.mail, asunto: it.asunto || '' }] : [], texto: fraseMail(it).replace(/ ¿.*$/, '') + ' Tocá «Corregir» y decime qué cambio.' });
+      if (location.hash !== '#cargar') location.hash = '#cargar'; render(); scrollEnd(); break; }
     case 'burbujaNo': S.bubbleUntil = 0; render(); break;
     case 'asist': {
       const tar = b.dataset.tarea ? byId('tareas', b.dataset.tarea) : null;
@@ -1891,7 +1971,7 @@ document.addEventListener('click', async (ev) => {
       enviar(tar && v === 'Ya pedí el turno' ? 'Ya pedí el turno: ' + tar.titulo : v); break;
     }
     case 'contar': S.sheet = null; newChat(id); S.view = 'cargar'; location.hash = '#cargar'; render(); break;
-    case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); newChat(null); render(); break;
+    case 'nuevoChat': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); S.sugModo = null; newChat(null); render(); break;
     case 'enviar': { const el = document.getElementById('chatInput'); enviar(el ? el.value : ''); break; }
     case 'parar': if (S.chat && S.chat.ctl) S.chat.ctl.abort(); break;
     case 'resp': responder(v); break;
@@ -1899,7 +1979,9 @@ document.addEventListener('click', async (ev) => {
     case 'corregir': { const c = S.chat; c.phase = 'asking'; c.pregunta = null; c.msgs.push({ who: 'bot', text: 'Decime qué querés corregir o agregar.' }); c.hist.push({ de: 'nosune', texto: 'Decime qué querés corregir o agregar.' }); render(); scrollEnd(); break; }
     case 'guardarTodo': await guardarTodo(); break;
     case 'buscarMail': if (permisoMail()) buscarEnMail(); else { if (S.sheet) S.stack.push(S.sheet); S.sheet = { v: 'mail' }; render(); toTop(); } break;
-    case 'permitirMail': if (!permisoMail()) await add('consentimientos', { usuario_id: S.usuario, tipo: 'lectura_mail', version: '2026-12', aceptado_at: new Date().toISOString(), revocado_at: null }); buscarEnMail(); break;
+    case 'permitirMail': if (!permisoMail()) await add('consentimientos', { usuario_id: S.usuario, tipo: 'lectura_mail', version: '2026-12', aceptado_at: new Date().toISOString(), revocado_at: null });
+      S.sheet = null; S.stack = []; LS.set('mailRev.' + S.usuario + '.' + (paciente() || {}).id, 0); toast('Listo. Reviso tu mail y te aviso si encuentro algo.'); render(); setTimeout(revisarMailSolo, 300); break;
+    case 'mailOfertaNo': LS.set('mailOfertaNo', true); render(); break;
     case 'quitarMail': for (const c of S.data.consentimientos.filter((x) => x.usuario_id === S.usuario && x.tipo === 'lectura_mail' && !x.revocado_at)) await upd('consentimientos', c.id, { revocado_at: new Date().toISOString() }); toast('Listo: Nosune ya no lee tu mail.'); render(); break;
     case 'guardarAcomp': await upd('eventos', id, { acompanante_colaborador_id: val('evAcomp') || null }); toast('Guardado.'); break;
     case 'cancelarEvento': await upd('eventos', id, { estado: 'cancelado' }); S.sheet = null; S.confirm = null; toast('Turno cancelado.'); render(); break;

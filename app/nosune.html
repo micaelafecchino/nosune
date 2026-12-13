@@ -641,6 +641,7 @@ function pasoOnb() {
   const u = usuarioActual();
   if (!u) return 'nombre';
   if (!S.data.consentimientos.some((c) => c.usuario_id === u.id && c.tipo === 'datos_salud' && !c.revocado_at)) return 'permisos';
+  if (S.onb.paso === 'permisos') return 'permisos';
   if (!miPerfil()) return 'perfil';
   if (u.acepta_avisos == null) return S.onb.paso || 'cuidar';
   return null;
@@ -679,17 +680,17 @@ function renderOnboarding(paso) {
   if (paso === 'nombre') {
     const us = S.data.usuarios.filter((u) => !u.deleted_at && (!S.uid || S.prueba || !u.auth_id));
     if (us.length && !S.onb.nuevo) {
-      return onbPantalla({ paso, ico: 'heart', titulo: S.prueba ? '¿Como quién querés probar?' : '¿Ya tenías usuario?', sub: S.prueba ? 'Modo prueba: lo que hagas queda a nombre de esa persona.' : 'Si ya usabas Nosune, elegí cuál sos y queda atado a tu cuenta.',
+      return onbPantalla({ paso, back: S.prueba ? 'mio' : 'login', ico: 'heart', titulo: S.prueba ? '¿Como quién querés probar?' : '¿Ya tenías usuario?', sub: S.prueba ? 'Modo prueba: lo que hagas queda a nombre de esa persona.' : 'Si ya usabas Nosune, elegí cuál sos y queda atado a tu cuenta.',
         cuerpo: '<div class="tiles">' + us.map((u) => '<button class="tile" data-a="soyUsuario" data-id="' + esc(u.id) + '">' + avatar(u.nombre) + '<span class="grow"><b>' + esc(nombreUsu(u)) + '</b>' + (u.acepta_avisos == null ? '<span class="hint">Falta terminar el inicio</span>' : '') + '</span>' + svg('right', 22) + '</button>').join('') + '</div>',
         pie: (S.prueba ? '<button class="btn ghost block" data-a="finPrueba">Volver a mi usuario</button>' : '<button class="btn ghost block" data-a="onbNuevo">Es mi primera vez en Nosune</button>') });
     }
-    return onbPantalla({ paso, back: us.length ? 'usuarios' : 'login', ico: 'heart', titulo: us.length ? 'Contanos quién sos' : 'Te damos la bienvenida', sub: 'Nosune ordena la salud de tu familia: turnos, remedios y quién se encarga de cada cosa.',
-      cuerpo: '<div class="card">' + inp('uNom', 'Tu nombre', (S.yo && S.yo.name ? S.yo.name.split(' ')[0] : ''), 'text', 'Ej.: Mica') + inp('uApe', 'Apellido', '') + inp('uTel', 'Celular (opcional)', '', 'tel') + '</div>',
+    return onbPantalla({ paso, back: S.prueba ? 'mio' : us.length ? 'usuarios' : 'login', ico: 'heart', titulo: S.prueba ? 'Usuario nuevo' : us.length ? 'Contanos quién sos' : 'Te damos la bienvenida', sub: S.prueba ? 'Hacé el inicio como lo haría otra persona. Después volvés a tu usuario desde tu perfil.' : 'Nosune ordena la salud de tu familia: turnos, remedios y quién se encarga de cada cosa.',
+      cuerpo: '<div class="card">' + inp('uNom', 'Tu nombre', (!S.prueba && S.yo && S.yo.name ? S.yo.name.split(' ')[0] : ''), 'text', 'Ej.: Mica') + inp('uApe', 'Apellido', '') + inp('uTel', 'Celular (opcional)', '', 'tel') + '</div>',
       pie: '<button class="btn block" data-a="crearUsuario">Seguir</button>' });
   }
   if (paso === 'permisos') {
     const t = (id, titulo, texto, tag) => '<label class="tile" style="align-items:flex-start"><input type="checkbox" id="' + id + '" checked><span class="grow"><b>' + titulo + '</b><span class="sub">' + texto + '</span><span class="hint" style="font-weight:700">' + tag + '</span></span><span class="tick">' + svg('tick', 16, 3) + '</span></label>';
-    return onbPantalla({ paso, back: 'usuarios', ico: 'shield', titulo: 'Antes de empezar', sub: 'Vas a guardar datos de salud. Por ley necesitamos que lo aceptes vos.',
+    return onbPantalla({ paso, back: !S.prueba && usuarioDeCuenta() ? 'login' : 'usuarios', ico: 'shield', titulo: 'Antes de empezar', sub: 'Vas a guardar datos de salud. Por ley necesitamos que lo aceptes vos.',
       cuerpo: '<div class="tiles">' + t('cTer', 'Términos de uso', 'Cómo funciona Nosune y qué podés esperar de nosotros.', 'Hace falta') + t('cSalud', 'Guardar datos de salud', 'Se guardan cifrados. Solo los ven las personas que vos elijas.', 'Hace falta') + t('cIa', 'Usar inteligencia artificial', 'Para entender lo que contás en el chat y armar las tareas.', 'Opcional') + '</div><span class="hint">Para grabar audios te vamos a pedir permiso la primera vez.</span>',
       pie: '<button class="btn block" data-a="aceptarPermisos">Acepto y sigo</button>' });
   }
@@ -697,7 +698,7 @@ function renderOnboarding(paso) {
   if (paso === 'cuidar') {
     const q = S.onb.quien || '';
     const tile = (v, ico, titulo, texto, c) => '<button class="tile" data-a="onbQuien" data-v="' + v + '" aria-pressed="' + (q === v) + '"><span class="ico ' + (c || '') + '">' + svg(ico, 26) + '</span><span class="grow"><b>' + titulo + '</b><span class="sub">' + texto + '</span></span><span class="tick">' + svg('tick', 16, 3) + '</span></button>';
-    return onbPantalla({ paso, ico: 'users', titulo: '¿A quién vas a cuidar?', sub: 'Tu propio perfil ya está listo. Podés sumar a más personas cuando quieras.',
+    return onbPantalla({ paso, back: 'permisos', ico: 'users', titulo: '¿A quién vas a cuidar?', sub: 'Tu propio perfil ya está listo. Podés sumar a más personas cuando quieras.',
       cuerpo: '<div class="tiles">' + tile('yo', 'user', 'Solo a mí', 'Mis turnos, mis remedios, mis cosas.', 'c-teal') + tile('familia', 'users', 'También a alguien de mi familia', 'Mamá, papá, un hijo, un abuelo…', 'c-pink') + '</div>'
         + (q === 'familia' ? '<div class="card"><span class="h2">¿Quién es?</span><div class="two">' + inp('onbNom', 'Nombre', '', 'text', 'Ej.: Rosa') + inp('onbApe', 'Apellido', '') + '</div><span class="sub" style="font-weight:600">¿Qué sos de esa persona?</span>' + choices('onbVinc', VINC_CORTO, 'hijo_a') + '</div>' : '')
         + '<button class="btn link" data-a="seed">Prefiero ver primero una familia de ejemplo</button>',
@@ -1258,7 +1259,7 @@ function renderSheet() {
       + '<button class="btn" data-a="nuevoPaciente">Agregar</button>';
   } else if (s.v === 'ajustes') {
     const ya = new Set(colabs().map((c) => c.usuario_id).filter(Boolean)); const otros = S.data.usuarios.filter((u) => !ya.has(u.id) && !u.deleted_at);
-    h += sheetHead('Ajustes') + renderBaseCard() + '<div class="card"><span class="h2">Sos ' + esc(quien()) + '</span><span class="sub">' + (S.prueba ? 'Estás en modo prueba, usando la app como otra persona.' : 'Entraste con tu cuenta. Lo que hagas queda a tu nombre.') + '</span>' + (S.prueba ? '<button class="btn ghost" data-a="finPrueba">Volver a mi usuario</button>' : '<button class="btn ghost" data-a="probarComo">Probar como otra persona</button>') + '<button class="btn ghost danger" data-a="salir">Cerrar sesión</button></div>'
+    h += sheetHead('Ajustes') + renderBaseCard() + '<div class="card"><div class="row" style="align-items:center;gap:12px">' + avatar(quien()) + '<span class="grow"><span class="h2">' + esc(quien()) + '</span><br><span class="sub">' + (S.prueba ? 'Modo prueba: usás la app como esta persona.' : 'Entraste con tu cuenta. Lo que hagas queda a tu nombre.') + '</span></span></div>' + (S.prueba ? '<button class="btn ghost" data-a="finPrueba">Volver a mi usuario</button>' : '') + '<button class="btn ghost" data-a="nuevoUsuario">' + svg('plus', 20, 2.4) + ' Crear un usuario nuevo</button><button class="btn ghost" data-a="probarComo">' + (S.prueba ? 'Cambiar a otra persona' : 'Probar como otra persona') + '</button><button class="btn ghost danger" data-a="salir">Cerrar sesión</button></div>'
       + '<span class="h2">Quién ayuda con ' + esc(p.nombre) + '</span>' + colabs().map((c) => '<div class="card"><b>' + esc(c.nombre) + '</b><span class="sub">' + esc([VINCULOS[c.vinculo] || c.vinculo, PERMISOS[c.permiso] || c.permiso, ALCANCES[c.alcance] || c.alcance].join(' · ')) + '</span></div>').join('')
       + '<button class="dashed" data-a="sheet" data-v="nuevoColab">+ Sumar a alguien que ayude</button>' + renderEjemplosCard();
   } else if (s.v === 'nuevoColab') {
@@ -1446,6 +1447,7 @@ document.addEventListener('click', async (ev) => {
     case 'loginSinCuenta': S.sesion = true; LS.set('sesion', true); S.usuario = ''; S.onb = {}; render(); toTop(); break;
     case 'salir': salir(); render(); toTop(); break;
     case 'probarComo': S.prueba = true; LS.set('prueba', true); S.usuario = ''; S.paciente = ''; S.onb = {}; S.chat = null; S.sheet = null; S.stack = []; location.hash = '#inicio'; render(); break;
+    case 'nuevoUsuario': S.prueba = true; LS.set('prueba', true); S.usuario = ''; LS.set('usuario', ''); S.paciente = ''; LS.set('paciente', ''); S.onb = { nuevo: true }; S.chat = null; S.sheet = null; S.stack = []; location.hash = '#inicio'; render(); toTop(); break;
     case 'finPrueba': S.prueba = false; LS.set('prueba', false); S.usuario = ''; S.paciente = ''; S.onb = {}; resolverSesion(); render(); toTop(); break;
     case 'soyUsuario': if (S.uid && !S.prueba) { const uu = byId('usuarios', id); if (uu && !uu.auth_id) await upd('usuarios', id, { auth_id: S.uid, proveedor_auth: 'claude' }); }
       S.usuario = id; LS.set('usuario', id); S.paciente = ''; S.onb = {}; S.chat = null; S.sheet = null; render(); break;
@@ -1462,11 +1464,12 @@ document.addEventListener('click', async (ev) => {
       const on = (k) => !!(document.getElementById(k) || {}).checked;
       if (!on('cTer') || !on('cSalud')) { toast('Para seguir hacen falta los dos primeros.'); break; }
       const ahora = new Date().toISOString();
-      for (const [k, tipo] of [['cTer', 'terminos'], ['cSalud', 'datos_salud'], ['cIa', 'uso_ia']]) if (on(k)) await add('consentimientos', { usuario_id: S.usuario, tipo, version: '2026-12', aceptado_at: ahora, revocado_at: null });
+      const ya = new Set(S.data.consentimientos.filter((c) => c.usuario_id === S.usuario && !c.revocado_at).map((c) => c.tipo));
+      for (const [k, tipo] of [['cTer', 'terminos'], ['cSalud', 'datos_salud'], ['cIa', 'uso_ia']]) if (on(k) && !ya.has(tipo)) await add('consentimientos', { usuario_id: S.usuario, tipo, version: '2026-12', aceptado_at: ahora, revocado_at: null });
       S.onb.paso = 'cuidar'; await asegurarMiPerfil(true); render(); toTop(); break;
     }
     case 'onbNuevo': S.onb.nuevo = true; render(); toTop(); break;
-    case 'onbAtras': if (v === 'login') { salir(); } else if (v === 'usuarios') { S.usuario = ''; LS.set('usuario', ''); S.onb = {}; } else S.onb.paso = v; render(); toTop(); break;
+    case 'onbAtras': if (v === 'login') { salir(); } else if (v === 'mio') { S.prueba = false; LS.set('prueba', false); S.usuario = ''; S.paciente = ''; S.onb = {}; resolverSesion(); } else if (v === 'usuarios') { S.usuario = ''; LS.set('usuario', ''); S.onb = {}; } else S.onb.paso = v; render(); toTop(); break;
     case 'onbQuien': S.onb.quien = v; render(); break;
     case 'onbCuidar': {
       if (S.onb.quien !== 'familia') { const m = miPerfil(); if (m) { S.paciente = m.id; LS.set('paciente', m.id); } S.onb.paso = 'ficha'; render(); toTop(); break; }

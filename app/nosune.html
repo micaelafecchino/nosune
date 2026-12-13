@@ -877,25 +877,27 @@ function enFoco() {
   if (pm) pm.items.slice(0, 3).forEach((it, k) => cards.push(propuestaHtml(it, k, 'foco c-blue')));
   sinContar().slice(0, 2).forEach((e) => cards.push('<div class="foco hero"><span class="kicker">Ya fue · ' + esc(fechaLarga(fechaDe(e.fecha_hora))) + '</span><span class="big">' + (esMiPerfil(p) ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + esc(p.nombre) + ' en ') + esc(tituloEvento(e)) + '?</span><button class="btn light" data-a="contar" data-id="' + esc(e.id) + '">' + svg('mic', 22) + 'Contar cómo le fue</button></div>'));
   const prox = proximos()[0];
-  if (prox) {
-    const d = diffDays(fechaDe(prox.fecha_hora), f);
+  const dProx = prox ? diffDays(fechaDe(prox.fecha_hora), f) : 99;
+  if (prox && dProx <= 7) {
+    const d = dProx;
     cards.push('<div class="foco c-blue"><span class="kicker">' + svg('cal', 18) + ' Próximo turno · ' + (d === 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')) + '</span><span class="big">' + esc(tituloEvento(prox)) + '</span><span>' + esc(cap(fechaLarga(fechaDe(prox.fecha_hora)))) + (horaDe(prox.fecha_hora) ? ', ' + esc(horaDe(prox.fecha_hora)) : '') + '</span>'
       + (prox.indicaciones ? '<span style="font-weight:700;color:var(--warn-ink)">' + esc(prox.indicaciones) + '</span>' : '<span class="sub">' + (prox.acompanante_colaborador_id ? 'Va con ' + esc(nombreColab(prox.acompanante_colaborador_id) || 'alguien') : 'Falta decidir quién acompaña') + '</span>')
       + '<button class="btn ghost" data-a="sheet" data-v="evento" data-id="' + esc(prox.id) + '">Ver turno</button></div>');
   }
   delPac('tareas').filter((t) => t.estado === 'libre').slice(0, 2).forEach((t) => cards.push('<div class="foco c-coral"><span class="kicker">Nadie se encarga de esto</span><span class="big">' + esc(t.titulo) + '</span><span class="grow"></span><div class="row"><button class="btn dark grow" data-a="encargo" data-id="' + esc(t.id) + '">Me encargo yo</button><button class="btn ghost" data-a="sheet" data-v="asignar" data-id="' + esc(t.id) + '">Otra persona</button></div></div>'));
-  if (!cards.length) cards.push('<div class="foco c-teal"><span class="kicker">' + svg('check', 18) + ' Todo en orden</span><span class="big">No hay nada urgente</span><span class="sub">Si pasó algo, contáselo al asistente.</span><a class="btn ghost" href="#cargar">' + svg('spark', 20, 2.2) + ' Ir al asistente</a></div>');
+  if (!cards.length) return '';
   return '<div class="carrusel" id="carrusel">' + cards.join('') + '</div>' + (cards.length > 1 ? '<div class="dots" id="dots">' + cards.map((_, k) => '<i' + (k === 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' : '');
 }
 function renderInicio() {
   const p = paciente(); const f = hoy();
   const ul = ultimos(); const mp = misPendientes(); const cs = compras().filter((c) => diffDays(c.prox, f) <= 7); const otros = paraOtros();
   const nOtros = Object.values(otros).reduce((a, l) => a + l.length, 0); const quienes = Object.keys(otros);
-  let h = '<span class="h2 sec">En foco</span>' + enFoco();
+  const foco = enFoco();
+  let h = foco ? '<span class="h2 sec">En foco</span>' + foco : '';
   // Cada bloque es una tarjeta con filas: el contenido manda; la fecha, la hora o la persona van en chico.
   const bloque = (a, c, ic, tit, n, filas, vacio) => '<div class="blq ' + c + '" ' + a + ' role="button" tabindex="0"><div class="blqh"><span class="ico">' + svg(ic, 18, 2.2) + '</span><span class="grow">' + tit + '</span>' + (n > filas.length ? '<span class="cnt">Ver ' + n + '</span>' : '') + svg('right', 18, 2.2) + '</div>'
     + (filas.length ? filas.map(([t, d, av]) => '<div class="fila">' + (av || '') + '<span class="grow">' + t + '</span>' + (d ? '<span class="fd">' + d + '</span>' : '') + '</div>').join('') : '<div class="fila vacia">' + vacio + '</div>') + '</div>';
-  h += '<span class="h2 sec" style="margin-top:6px">De un vistazo</span>'
+  h += '<span class="h2 sec"' + (foco ? ' style="margin-top:6px"' : '') + '>De un vistazo</span>'
     + bloque('data-a="sheet" data-v="ultimo"', 'c-violet', 'refresh', 'Lo último', ul.length, ul.slice(0, 3).map((x) => [esc(x.txt), esc(fechaCorta(x.f))]), 'Todavía no pasó nada.')
     + bloque('data-a="sheet" data-v="misTareas"', 'c-teal', 'check', 'Te toca a vos', mp.length, mp.slice(0, 3).map((x) => [esc(x.txt.split(' · ')[0]), esc(x.hoy ? 'Hoy' + (x.txt.includes(' · ') ? ' ' + x.txt.split(' · ')[1] : '') : x.t.vence_at ? 'Antes del ' + fechaCorta(fechaDe(x.t.vence_at)) : 'Pendiente')]), 'No tenés nada pendiente.')
     + bloque('data-a="ir" data-v="compras"', 'c-amber', 'bag', 'Para comprar', cs.length, cs.slice(0, 3).map((c) => { const d = diffDays(c.prox, f); return [esc(c.t.titulo), esc(d < 0 ? 'Atrasada' : d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : 'En ' + d + ' días')]; }), 'Nada para comprar esta semana.')

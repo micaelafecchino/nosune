@@ -215,6 +215,16 @@ textarea { resize: none; }
 .dots { display: flex; justify-content: center; gap: 7px; margin-top: -4px; }
 .dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: all .2s; }
 .dots i.on { background: var(--ink); width: 20px; }
+.blq { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 6px 16px 8px; box-shadow: 0 2px 10px rgba(23,20,43,.05); cursor: pointer; }
+.blq:active { transform: scale(.99); }
+.blqh { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px; font-weight: 700; font-size: 15px; color: var(--muted); }
+.blqh .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--cs); color: var(--c); flex: none; }
+.blqh .cnt { font-size: 14px; font-weight: 600; color: var(--c); }
+.fila { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 17px; font-weight: 600; line-height: 1.25; min-width: 0; }
+.fila .grow { min-width: 0; overflow-wrap: anywhere; }
+.fila .fd { flex: none; font-size: 14px; font-weight: 500; color: var(--muted); text-align: right; max-width: 40%; }
+.fila .mas { font-size: 13px; font-weight: 700; color: var(--c); background: var(--cs); border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
+.fila.vacia { font-weight: 500; color: var(--muted); font-size: 16px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tile2 { font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; min-height: 168px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 2px 10px rgba(23,20,43,.05); min-width: 0; }
 .tile2:active { transform: scale(.98); }
@@ -843,13 +853,14 @@ function renderInicio() {
   const ul = ultimos(); const mp = misPendientes(); const cs = compras().filter((c) => diffDays(c.prox, f) <= 7); const otros = paraOtros();
   const nOtros = Object.values(otros).reduce((a, l) => a + l.length, 0); const quienes = Object.keys(otros);
   let h = '<span class="h2 sec">En foco</span>' + enFoco();
-  const tile = (a, c, ic, tit, num, pie) => '<button class="tile2 ' + c + '" ' + a + '><span class="t2h"><span class="ico">' + svg(ic, 20, 2.2) + '</span>' + tit + '</span><span class="t2n">' + num + '</span><span class="t2p">' + pie + '</span></button>';
-  h += '<div class="row between" style="margin-top:6px"><span class="h2 sec">De un vistazo</span></div><div class="grid2">'
-    + tile('data-a="sheet" data-v="ultimo"', 'c-violet', 'refresh', 'Lo último', ul.length ? esc(fechaCorta(ul[0].f)) : '—', ul.length ? ul.slice(0, 2).map((x) => esc(x.txt)).join('<br>') : 'Todavía no hay nada')
-    + tile('data-a="sheet" data-v="misTareas"', 'c-teal', 'check', 'Te toca', mp.length || '0', mp.length ? esc(mp[0].txt) + (mp.length > 1 ? '<br>y ' + (mp.length - 1) + ' más' : '') : 'Nada pendiente')
-    + tile('data-a="ir" data-v="compras"', 'c-amber', 'bag', 'Para comprar', cs.length || '0', cs.length ? esc(cs[0].t.titulo) + '<br>' + esc(cuandoComprar(diffDays(cs[0].prox, f)).replace('Hay que comprarlo ', '')) : 'Nada esta semana')
-    + tile('data-a="sheet" data-v="otros"', 'c-pink', 'users', 'Pedirle a otros', nOtros || '0', nOtros ? '<span class="avs">' + quienes.slice(0, 4).map((k) => avatar(k ? nombreColab(k) || '?' : '?', 'xs')).join('') + '</span>' + esc(quienes.map((k) => (k ? nombreColab(k) : 'Nadie todavía')).slice(0, 2).join(', ')) : 'Nadie tiene pendientes')
-    + '</div>';
+  // Cada bloque es una tarjeta con filas: el contenido manda; la fecha, la hora o la persona van en chico.
+  const bloque = (a, c, ic, tit, n, filas, vacio) => '<div class="blq ' + c + '" ' + a + ' role="button" tabindex="0"><div class="blqh"><span class="ico">' + svg(ic, 18, 2.2) + '</span><span class="grow">' + tit + '</span>' + (n > filas.length ? '<span class="cnt">Ver ' + n + '</span>' : '') + svg('right', 18, 2.2) + '</div>'
+    + (filas.length ? filas.map(([t, d, av]) => '<div class="fila">' + (av || '') + '<span class="grow">' + t + '</span>' + (d ? '<span class="fd">' + d + '</span>' : '') + '</div>').join('') : '<div class="fila vacia">' + vacio + '</div>') + '</div>';
+  h += '<span class="h2 sec" style="margin-top:6px">De un vistazo</span>'
+    + bloque('data-a="sheet" data-v="ultimo"', 'c-violet', 'refresh', 'Lo último', ul.length, ul.slice(0, 3).map((x) => [esc(x.txt), esc(fechaCorta(x.f))]), 'Todavía no pasó nada.')
+    + bloque('data-a="sheet" data-v="misTareas"', 'c-teal', 'check', 'Te toca a vos', mp.length, mp.slice(0, 3).map((x) => [esc(x.txt.split(' · ')[0]), esc(x.hoy ? 'Hoy' + (x.txt.includes(' · ') ? ' ' + x.txt.split(' · ')[1] : '') : x.t.vence_at ? 'Antes del ' + fechaCorta(fechaDe(x.t.vence_at)) : 'Pendiente')]), 'No tenés nada pendiente.')
+    + bloque('data-a="ir" data-v="compras"', 'c-amber', 'bag', 'Para comprar', cs.length, cs.slice(0, 3).map((c) => { const d = diffDays(c.prox, f); return [esc(c.t.titulo), esc(d < 0 ? 'Atrasada' : d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : 'En ' + d + ' días')]; }), 'Nada para comprar esta semana.')
+    + bloque('data-a="sheet" data-v="otros"', 'c-pink', 'users', 'Pedirle a otros', quienes.length, quienes.slice(0, 3).map((k) => [esc(otros[k][0].txt.split(' · ')[0]) + (otros[k].length > 1 ? ' <span class="mas">+' + (otros[k].length - 1) + '</span>' : ''), esc(k ? nombreColab(k) || 'Alguien' : 'Nadie'), avatar(k ? nombreColab(k) || '?' : '?', 'xs')]), 'Nadie tiene cosas pendientes.');
   const cuidaA = S.data.colaboradores.filter((c) => c.usuario_id === S.usuario && c.vinculo !== 'titular').length;
   if (esMiPerfil(p) && !cuidaA) h += '<section class="card soft"><span class="h2">¿Cuidás también a alguien más?</span><span>Sumá a tu mamá, tu papá o quien cuides. Vas a poder pasar de un perfil a otro tocando el nombre de arriba.</span><button class="btn ghost" data-a="sheet" data-v="pacientes">Agregar a alguien</button></section>';
   return h;

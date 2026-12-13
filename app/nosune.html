@@ -400,7 +400,9 @@ nav.tabs .seg3 { display: flex; gap: 4px; }
 nav.tabs .seg3 a { flex-direction: row; min-height: 44px; padding: 0 18px; border-radius: 999px; color: var(--muted); font-size: 16px; font-weight: 600; }
 nav.tabs .seg3 a[aria-current="page"] { background: var(--surface); color: var(--ink); }
 /* asistente a pantalla completa */
-body.asist .top, body.asist nav.tabs { display: none; }
+body.asist .top { display: none; }
+nav.tabs .seg3 a { padding: 0 14px; }
+@media (max-width: 360px) { nav.tabs .seg3 a { padding: 0 10px; font-size: 15px; } }
 .asisthead { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: calc(14px + env(safe-area-inset-top, 0px)); text-align: center; }
 .asisthead b { font-size: 18px; margin-top: 8px; }
 .asisthead .x { position: absolute; right: -6px; top: calc(4px + env(safe-area-inset-top, 0px)); }
@@ -860,10 +862,10 @@ function renderTop() {
   return '<button class="nchip" data-a="abrirAsist" aria-label="Hablar con Nosune"><span class="orb sm"></span>' + (propMail() ? '<i class="dot"></i>' : '') + '<span class="grow"><b>Nosune</b><span class="n">' + (n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></span></button>'
     + '<button class="pchip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de persona">' + avatar(p.nombre, 'sm') + '<span>' + esc(esMiPerfil(p) ? 'Vos' : p.nombre) + '</span></button>';
 }
-const TAB_DE = { inicio: 'inicio', agenda: 'agenda', turnos: 'agenda', tareas: 'agenda', memoria: 'memoria', compras: 'memoria' };
+const TAB_DE = { cargar: 'cargar', inicio: 'inicio', agenda: 'agenda', turnos: 'agenda', tareas: 'agenda', memoria: 'memoria', compras: 'memoria' };
 function renderTabs() {
   const cur = TAB_DE[S.view] || 'inicio';
-  return '<div class="seg3">' + [['inicio', 'Hoy'], ['agenda', 'Agenda'], ['memoria', 'Lo que sé']].map(([id, l]) => '<a href="#' + id + '"' + (cur === id ? ' aria-current="page"' : '') + '>' + l + '</a>').join('') + '</div>';
+  return '<div class="seg3">' + [['inicio', 'Hoy'], ['agenda', 'Agenda'], ['cargar', 'Chat'], ['memoria', 'Lo que sé']].map(([id, l]) => '<a href="#' + id + '"' + (cur === id ? ' aria-current="page"' : '') + '>' + l + '</a>').join('') + '</div>';
 }
 function renderAskbar() {
   return '<div class="askwrap"><div class="wrap"><button class="askbar" data-a="abrirAsist"><span class="orb"></span><span class="grow">Contale algo a Nosune…</span><span class="mic">' + svg('mic', 22, 2.2) + '</span></button></div></div>';
@@ -1159,7 +1161,7 @@ function renderMemoria() {
   h += grupo('Quién ayuda', colabs().map((c) => fila(c.vinculo === 'titular' ? 'Su propio perfil' : [VINC_CORTO[c.vinculo] || VINCULOS[c.vinculo] || 'Ayuda', c.permiso === 'admin' ? 'Administra' : c.permiso === 'lector' ? 'Solo mira' : 'Carga y edita', c.alcance === 'solo_tareas' ? 'solo tareas' : null].filter(Boolean).join(' · '), esc(c.nombre) + (esMio(c.id) ? ' <span class="nose">(vos)</span>' : ''), 'data-a="sheet" data-v="colab" data-id="' + esc(c.id) + '"')).concat(['<button class="mrow" data-a="sheet" data-v="nuevoColab"><span class="grow"><span class="mv" style="font-weight:500">Sumar a alguien</span></span>' + svg('plus', 20, 2.2) + '</button>']));
   const u = usuarioActual() || {}; const cons = (t) => S.data.consentimientos.some((c) => c.usuario_id === S.usuario && c.tipo === t && !c.revocado_at);
   const ir = (t, a) => '<button class="mrow" ' + a + '><span class="grow"><span class="mv">' + t + '</span></span>' + svg('right', 18, 2.2) + '</button>';
-  h += grupo('De vos', [
+  h += grupo('Tu perfil', [
     fila('Tu cuenta', esc(quien()), 'data-a="sheet" data-v="ajustes"'),
     fila('Entender lo que contás con IA', cons('uso_ia') ? 'Permitido' : 'No permitido', 'data-a="toggleConsent" data-v="uso_ia"'),
     fila('Buscar turnos en tu Gmail', permisoMail() ? 'Permitido' : 'No permitido', permisoMail() ? 'data-a="toggleConsent" data-v="lectura_mail"' : 'data-a="buscarMail"'),
@@ -1396,7 +1398,7 @@ function renderCargar() {
   if (!S.chat) newChat(null);
   const c = S.chat; const nuevo = c.msgs.length === 1 && c.phase === 'idle';
   const n = paraVos().length;
-  let h = '<div class="asisthead">' + (!nuevo ? '<button class="iconbtn re" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '<button class="iconbtn x" data-a="cerrarAsist" aria-label="Cerrar">' + svg('x', 24, 2.4) + '</button><span class="orb lg"></span><b>Nosune</b><span class="sub">' + (c.phase === 'thinking' ? 'Pensando…' : n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></div>';
+  let h = '<div class="asisthead">' + (!nuevo ? '<button class="iconbtn re" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '<span class="orb lg"></span><b>Nosune</b><span class="sub">' + (c.phase === 'thinking' ? 'Pensando…' : n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></div>';
   h += '<div class="msgs">';
   c.msgs.forEach((m) => {
     if (m.who === 'found') h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + (it.asunto ? '<br><span class="hint">Del mail: ' + esc(it.asunto) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
@@ -1424,7 +1426,7 @@ function renderComposer() {
   }
   const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
-    + '<div class="row"><textarea id="chatInput" rows="1" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá más' : 'Contame o preguntame algo') + '"' + (busy ? ' disabled' : '') + '></textarea>'
+    + '<div class="row"><textarea id="chatInput" rows="1" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá más' : 'Escribile a Nosune') + '"' + (busy ? ' disabled' : '') + '></textarea>'
     + (c.phase === 'thinking' ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar"' + (busy ? ' disabled' : '') + '>' + svg('send', 22) + '</button>') + '</div>'
     + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
 }

@@ -311,7 +311,9 @@ body.hoja .toast, body.kb .toast { bottom: calc(92px + var(--kb, 0px) + env(safe
 body.onb .toast { bottom: calc(150px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
 @keyframes sube { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 /* con el teclado abierto: la app se achica hasta el teclado y el botón principal queda a la vista */
-#shell, .sheet { bottom: var(--kb, 0px); }
+.sheet { bottom: var(--kb, 0px); }
+/* La app ocupa exactamente la parte visible de la pantalla: cuando sale el teclado se achica y el campo para escribir queda siempre arriba del teclado. */
+#shell { top: var(--vvt, 0px); bottom: auto; height: var(--vvh, 100%); }
 body.kb nav.tabs { display: none; }
 /* escribiendo en el chat: como en el chat de Claude, solo el campo sube con el teclado; la barra y la ayuda se esconden */
 body.escribiendo nav.tabs, body.escribiendo .composer .hint { display: none; }
@@ -400,7 +402,10 @@ nav.tabs .seg3 { display: flex; gap: 4px; }
 nav.tabs .seg3 a { flex-direction: row; min-height: 44px; padding: 0 18px; border-radius: 999px; color: var(--muted); font-size: 16px; font-weight: 600; }
 nav.tabs .seg3 a[aria-current="page"] { background: var(--surface); color: var(--ink); }
 /* asistente a pantalla completa */
-body.asist .top { display: none; }
+.ctitle { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ctitle b { display: block; font-size: 16px; line-height: 1.15; }
+.ctitle .n { display: block; font-size: 13px; color: var(--muted); }
+body.asist .top { border-bottom: 1px solid var(--line); }
 nav.tabs .seg3 a { padding: 0 14px; }
 @media (max-width: 360px) { nav.tabs .seg3 a { padding: 0 10px; font-size: 15px; } }
 .asisthead { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: calc(14px + env(safe-area-inset-top, 0px)); text-align: center; }
@@ -458,6 +463,47 @@ button.lrow { cursor: pointer; }
 .lrow .lh .pt { display: inline-block; margin-left: 4px; }
 .hist .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .alerg { color: var(--late); }
+.top .iconbtn.menu { margin-left: -8px; margin-right: -4px; }
+.top .wrap { gap: 6px; }
+.asisthead .mn { position: absolute; left: -8px; top: calc(4px + env(safe-area-inset-top, 0px)); }
+.asisthead .re { left: auto; right: -6px; }
+.dscrim { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); animation: fadeIn .2s ease-out; }
+.drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: min(320px, 86vw); background: var(--bg); overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + env(safe-area-inset-top, 0px)) 12px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 2px; box-shadow: 8px 0 30px rgba(0,0,0,.15); animation: dIn .22s ease-out; }
+.dhead { display: flex; align-items: center; gap: 12px; padding: 0 4px 10px; }
+.dhead b { display: block; font-size: 18px; }
+.dhead .sub { display: block; font-size: 14px; }
+.dsec { font-size: 14px; color: var(--muted); font-weight: 500; padding: 14px 10px 4px; }
+.dit { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 12px; border-radius: 14px; border: none; background: none; font: inherit; font-size: 17px; font-weight: 500; color: var(--ink); text-decoration: none; text-align: left; cursor: pointer; width: 100%; }
+.dit.on { background: var(--surface); font-weight: 700; }
+.dit > svg { color: var(--ink); flex: none; }
+.dn { min-width: 24px; height: 24px; border-radius: 99px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; display: grid; place-items: center; padding: 0 6px; }
+@keyframes dIn { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .dscrim { animation: none; } }
+/* barra de abajo siempre visible (salvo con el teclado abierto): las hojas se abren arriba de ella */
+body:not(.kb):not(.onb) .sheet { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+nav.tabs { position: relative; z-index: 25; }
+main .wrap { padding-bottom: 96px; }
+.sheet .wrap { padding-bottom: 96px; }
+.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 26; width: 62px; height: 62px; border-radius: 999px; border: none; padding: 0; background: none; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
+.fab .orb { width: 62px; height: 62px; }
+.fab .dot { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 99px; background: var(--late); border: 3px solid var(--bg); }
+.fab:active { transform: scale(.95); }
+body.kb .fab { display: none; }
+.burbuja { left: auto; right: max(16px, env(safe-area-inset-right, 0px)); transform: none; bottom: calc(148px + env(safe-area-inset-bottom, 0px)); animation: bubIn2 .3s ease-out; }
+.burbuja::after { left: auto; right: 22px; margin-left: 0; }
+@keyframes bubIn2 { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.volverbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 4px; margin-left: -4px; border: none; background: none; font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); cursor: pointer; border-radius: 999px; }
+.volverbtn:active { background: var(--surface); }
+.h1.sht { font-size: 28px; margin-top: -4px; }
+.toast, body.hoja .toast, body.kb .toast, body.onb .toast { bottom: auto; top: calc(66px + env(safe-area-inset-top, 0px)); animation: baja .2s ease-out; }
+@keyframes baja { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.hint.dictar { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.bubt { display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: none; color: inherit; font: inherit; font-size: 16px; padding: 0; cursor: pointer; min-width: 0; }
+.bubt span { opacity: .85; font-size: 15px; }
+.burbuja { background: var(--ink); color: var(--bg); }
+.burbuja::after { border-top-color: var(--ink); }
+.burbuja .iconbtn { color: var(--bg); }
 .dayh small { font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 4px; }
 .vacio { color: var(--muted); font-size: 15px; padding: 4px 0 6px; }
 .glist { background: var(--surface); border-radius: 18px; overflow: hidden; }
@@ -483,6 +529,8 @@ button.lrow { cursor: pointer; }
 <div id="sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="burbuja"></div>
+<div id="drawer"></div>
+<div id="fab"></div>
 
 <script>
 (() => {
@@ -537,6 +585,7 @@ ICON.heart = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-
 ICON.bell = '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
 ICON.ask = '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.2-.8.7-.8 1.2M12 15.6v.1"/>';
 ICON.doc = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>';
+ICON.menu = '<path d="M4 7h16M4 12h16M4 17h10"/>';
 ICON.right = '<path d="M9 6l6 6-6 6"/>';
 ICON.down = '<path d="M6 9l6 6 6-6"/>';
 ICON.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>';
@@ -823,24 +872,46 @@ function render() {
     document.getElementById('tabs').innerHTML = renderTabs();
     const onb = enOnboarding(); document.body.classList.toggle('onb', onb); document.body.dataset.view = onb ? 'onb' : S.view;
     document.body.classList.toggle('asist', !onb && S.view === 'cargar');
-    document.getElementById('composer').innerHTML = onb || !paciente() ? '' : S.view === 'cargar' ? (quien() ? renderComposer() : '') : renderAskbar();
+    document.getElementById('composer').innerHTML = !onb && paciente() && S.view === 'cargar' && quien() ? renderComposer() : '';
+    document.getElementById('fab').innerHTML = !onb && paciente() && S.view !== 'cargar' && !S.drawer ? '<button class="fab" data-a="abrirAsist" aria-label="Hablar con Nosune"><span class="orb"></span>' + (propMail() ? '<i class="dot"></i>' : '') + '</button>' : '';
     if (!S.sheet) S.stack = []; document.body.classList.toggle('hoja', !!S.sheet && !onb);
     document.getElementById('sheet').innerHTML = S.sheet && !onb ? '<div class="sheet" role="dialog" aria-modal="true">' + renderSheet() + '</div>' : '';
     document.getElementById('burbuja').innerHTML = renderBurbuja(onb);
+    document.getElementById('drawer').innerHTML = S.drawer && !onb && paciente() ? renderDrawer() : '';
   });
   if (S.ready && !S.noDb) setTimeout(revisarMailSolo, 0);
 }
 // Globo temporal del asistente sobre su botón: invita a contar novedades, o avisa que encontró algo en el mail.
+// Lo que la bola le dice a la persona, en orden de importancia. Cada mensaje sale una vez por día.
+function mensajesBola() {
+  const p = paciente(); const f = hoy(); const mio = esMiPerfil(p); const de = mio ? '' : ' de ' + p.nombre; const out = [];
+  const pm = propMail();
+  if (pm) out.push({ k: 'mail:' + JSON.stringify(pm.items[0]), t: fraseMail(pm.items[0]), s: (pm.items.length > 1 ? 'Y ' + (pm.items.length - 1) + ' más de tu mail. ' : '') + 'Tocá para responder.', a: 'data-a="abrirAsist"' });
+  sinContar().slice(0, 1).forEach((e) => out.push({ k: 'contar:' + e.id, t: (mio ? '¿Cómo te fue en ' : '¿Cómo le fue a ' + p.nombre + ' en ') + tituloEvento(e) + '?', s: 'Contámelo con tus palabras y armo lo que sigue.', a: 'data-a="contar" data-id="' + esc(e.id) + '"' }));
+  const prox = proximos()[0]; const dP = prox ? diffDays(fechaDe(prox.fecha_hora), f) : 99;
+  if (prox && dP <= 3 && !prox.acompanante_colaborador_id) out.push({ k: 'acomp:' + prox.id, t: tituloEvento(prox) + ' es ' + cuantoDias(dP).toLowerCase() + ' y nadie acompaña.', s: '¿Vas vos o se lo pedimos a alguien?', a: 'data-a="sheet" data-v="evento" data-id="' + esc(prox.id) + '"' });
+  const libre = delPac('tareas').find((t) => t.estado === 'libre');
+  if (libre) out.push({ k: 'libre:' + libre.id, t: 'Nadie se encarga de «' + libre.titulo + '».', s: 'Tocá para elegir quién.', a: 'data-a="sheet" data-v="asignar" data-id="' + esc(libre.id) + '"' });
+  const cm = compras().find((c) => diffDays(c.prox, f) <= 1);
+  if (cm) out.push({ k: 'compra:' + cm.t.id + ':' + cm.prox, t: (diffDays(cm.prox, f) < 0 ? 'Se terminó ' : 'Se está por terminar ') + cm.t.titulo + '.', s: '¿Ya lo compraron? Contámelo.', a: 'data-a="abrirAsist"' });
+  const pv = { inicio: ['¿Alguna novedad' + de + '?', 'Contámela y la ordeno.'], agenda: ['¿Te dieron un turno?', 'Contámelo y lo agendo.'], turnos: ['¿Te dieron un turno?', 'Contámelo y lo agendo.'], memoria: ['¿Algo está mal o falta?', 'Decímelo y lo corrijo.'], compras: ['¿Compraste algo?', 'Decime qué y cuánto salió.'], tareas: ['¿Hay algo nuevo para hacer?', 'Contámelo y armo la tarea.'] }[S.view];
+  if (pv) out.push({ k: 'vista:' + S.view, t: pv[0], s: pv[1], a: 'data-a="abrirAsist"' });
+  return out;
+}
+// Globo de diálogo que sale de la bola: un mensaje por pantalla, unos segundos, y se cierra con la X.
 function renderBurbuja(onb) {
-  if (onb || S.sheet || S.view !== 'inicio' || !S.ready || !paciente()) return '';
-  const pm = propMail(); const key = pm ? 'mail:' + JSON.stringify(pm.items[0]) : 'novedad';
-  S.bubbleSeen = S.bubbleSeen || {};
-  if (!S.bubbleSeen[key]) { S.bubbleSeen[key] = 1; S.bubbleUntil = Date.now() + 9000; clearTimeout(S.bubbleT); S.bubbleT = setTimeout(render, 9100); }
-  if (!(Date.now() < (S.bubbleUntil || 0))) return '';
-  const p = paciente();
-  const txt = pm ? '<b>' + esc(fraseMail(pm.items[0])) + '</b><span>' + (pm.items.length > 1 ? 'Y ' + (pm.items.length - 1) + ' cosa' + (pm.items.length > 2 ? 's' : '') + ' más de tu mail. ' : '') + 'Tocá para responder.</span>'
-    : '<b>¿Alguna novedad' + (esMiPerfil(p) ? '' : ' de ' + esc(p.nombre)) + '?</b><span>Contámela acá y la ordeno.</span>';
-  return '<div class="burbuja" role="status"><a href="#cargar" class="grow">' + txt + '</a><button class="iconbtn" data-a="burbujaNo" aria-label="Cerrar">' + svg('x', 18, 2.4) + '</button></div>';
+  if (onb || S.sheet || S.drawer || S.view === 'cargar' || !S.ready || !paciente()) return '';
+  const now = Date.now();
+  if (S.bub && now >= S.bub.hasta) S.bub = null;
+  const lugar = S.view + '|' + paciente().id;
+  if (!S.bub && S.bubLugar !== lugar) {
+    S.bubLugar = lugar; const f = hoy();
+    const vistos = Object.fromEntries(Object.entries(LS.get('burbujas', {}) || {}).filter(([, d]) => d === f));
+    const m = mensajesBola().find((x) => !vistos[x.k]);
+    if (m) { vistos[m.k] = f; LS.set('burbujas', vistos); S.bub = { ...m, hasta: now + 9000 }; clearTimeout(S.bubbleT); S.bubbleT = setTimeout(render, 9100); }
+  }
+  if (!S.bub) return '';
+  return '<div class="burbuja" role="status"><button class="bubt grow" ' + S.bub.a + '><b>' + esc(S.bub.t) + '</b><span>' + esc(S.bub.s) + '</span></button><button class="iconbtn" data-a="burbujaNo" aria-label="Cerrar">' + svg('x', 18, 2.4) + '</button></div>';
 }
 document.addEventListener('scroll', (ev) => {
   const c = ev.target; if (!c || c.id !== 'carrusel') return;
@@ -859,14 +930,50 @@ function renderTop() {
   const p = paciente();
   if (!p) return '<span class="brand" style="font-size:24px">nosune</span>';
   const n = paraVos().length;
-  return '<button class="nchip" data-a="abrirAsist" aria-label="Hablar con Nosune"><span class="orb sm"></span>' + (propMail() ? '<i class="dot"></i>' : '') + '<span class="grow"><b>Nosune</b><span class="n">' + (n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></span></button>'
+  const sec = ROOTS.includes(S.view);
+  if (S.view === 'cargar') { const c = S.chat || {}; const n = paraVos().length; const nuevo = !c.msgs || (c.msgs.length === 1 && c.phase === 'idle');
+    return '<button class="iconbtn menu" data-a="drawer" aria-label="Abrir el menú">' + svg('menu', 24, 2.2) + '</button><span class="ctitle"><span class="orb sm"></span><span><b>Nosune</b><span class="n">' + (c.phase === 'thinking' ? 'Pensando…' : n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></span></span>'
+      + (nuevo ? '<span style="width:44px"></span>' : '<button class="iconbtn" data-a="nuevoChat" aria-label="Empezar una charla nueva" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>'); }
+  return (sec ? '<button class="iconbtn menu" data-a="drawer" aria-label="Abrir el menú">' + svg('menu', 24, 2.2) + '</button>' : '<button class="iconbtn menu" data-a="atras" aria-label="Volver">' + svg('back', 24, 2.4) + '</button>') + '<button class="nchip" data-a="abrirAsist" aria-label="Hablar con Nosune"><span class="orb sm"></span>' + (propMail() ? '<i class="dot"></i>' : '') + '<span class="grow"><b>Nosune</b><span class="n">' + (n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></span></button>'
     + '<button class="pchip" data-a="sheet" data-v="pacientes" aria-label="Cambiar de persona">' + avatar(p.nombre, 'sm') + '<span>' + esc(esMiPerfil(p) ? 'Vos' : p.nombre) + '</span></button>';
 }
+const ROOTS = ['inicio', 'agenda', 'cargar', 'memoria'];
 const TAB_DE = { cargar: 'cargar', inicio: 'inicio', agenda: 'agenda', turnos: 'agenda', tareas: 'agenda', memoria: 'memoria', compras: 'memoria' };
 function renderTabs() {
   const cur = TAB_DE[S.view] || 'inicio';
-  return '<div class="seg3">' + [['inicio', 'Hoy'], ['agenda', 'Agenda'], ['cargar', 'Chat'], ['memoria', 'Lo que sé']].map(([id, l]) => '<a href="#' + id + '"' + (cur === id ? ' aria-current="page"' : '') + '>' + l + '</a>').join('') + '</div>';
+  return '<div class="seg3">' + [['inicio', 'Hoy'], ['agenda', 'Agenda'], ['cargar', 'Chat'], ['memoria', 'Lo que sé']].map(([id, l]) => '<a href="#' + id + '" data-a="tab"' + (cur === id ? ' aria-current="page"' : '') + '>' + l + '</a>').join('') + '</div>';
 }
+// Menú lateral: cambiar de persona y llegar a cualquier parte en un toque.
+function renderDrawer() {
+  const p = paciente(); const mio = miPerfil(); const lista = (mio ? [mio] : []).concat(misPacientes().filter((x) => !mio || x.id !== mio.id));
+  const cur = S.view; const n = paraVos().length;
+  const it = (href, ic, t, extra) => '<a class="dit' + (cur === href ? ' on' : '') + '" href="#' + href + '" data-a="cerrarDrawer">' + svg(ic, 22, 2) + '<span class="grow">' + t + '</span>' + (extra || '') + '</a>';
+  const bt = (a, ic, t) => '<button class="dit" ' + a + '>' + svg(ic, 22, 2) + '<span class="grow">' + t + '</span></button>';
+  return '<div class="dscrim" data-a="cerrarDrawer"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Menú">'
+    + '<div class="dhead"><span class="orb"></span><span class="grow"><b>Nosune</b><span class="sub">' + esc(quien()) + '</span></span><button class="iconbtn" data-a="cerrarDrawer" aria-label="Cerrar el menú">' + svg('x', 22, 2.4) + '</button></div>'
+    + '<span class="dsec">Personas</span>' + lista.map((x) => '<button class="dit' + (p && x.id === p.id ? ' on' : '') + '" data-a="paciente" data-id="' + esc(x.id) + '">' + avatar(x.nombre, 'xs') + '<span class="grow">' + esc(mio && x.id === mio.id ? 'Vos' : nombrePac(x)) + '</span>' + (p && x.id === p.id ? svg('tick', 18, 2.6) : '') + '</button>').join('')
+    + bt('data-a="sheet" data-v="nuevoPaciente"', 'plus', 'Agregar a alguien que cuidás')
+    + '<span class="dsec">' + esc(esMiPerfil(p) ? 'Lo tuyo' : 'De ' + p.nombre) + '</span>'
+    + it('inicio', 'home', 'Hoy', n ? '<span class="dn">' + n + '</span>' : '') + it('agenda', 'cal', 'Agenda') + it('cargar', 'spark', 'Chat con Nosune') + it('memoria', 'heart', 'Lo que sé')
+    + it('turnos', 'steth', 'Turnos y estudios') + it('tareas', 'check', 'Tareas') + it('compras', 'bag', 'Compras y gastos')
+    + bt('data-a="sheet" data-v="ficha"', 'alert', 'Ficha de emergencia')
+    + '<span class="dsec">Vos</span>' + bt('data-a="sheet" data-v="ajustes"', 'user', 'Tu cuenta y ajustes') + bt('data-a="sheet" data-v="nuevoColab"', 'users', 'Sumar a alguien que ayude')
+    + '</aside>';
+}
+// Volver: cierra el menú, después la hoja abierta, después vuelve a la pantalla anterior.
+function irAtras() {
+  if (S.drawer) { S.drawer = false; render(); return true; }
+  if (S.sheet) { S.sheet = S.stack.pop() || null; S.confirm = null; render(); toTop(); return true; }
+  if (!ROOTS.includes(S.view) || (S.viewStack && S.viewStack.length)) { S.goingBack = true; location.hash = '#' + ((S.viewStack && S.viewStack.pop()) || 'inicio'); return true; }
+  if (S.view === 'cargar') { location.hash = '#' + (S.prevView && S.prevView !== 'cargar' ? S.prevView : 'inicio'); return true; }
+  return false;
+}
+// Deslizar desde el borde izquierdo hacia la derecha vuelve atrás, como en el celular. Escape también.
+(() => { let x0 = null, y0 = 0;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX < 28 ? t.clientX : null; y0 = t.clientY; }, { passive: true });
+  document.addEventListener('touchend', (e) => { if (x0 == null) return; const t = e.changedTouches[0]; if (t.clientX - x0 > 70 && Math.abs(t.clientY - y0) < 60) irAtras(); x0 = null; }, { passive: true });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.drawer || S.sheet)) irAtras(); });
+})();
 function renderAskbar() {
   return '<div class="askwrap"><div class="wrap"><button class="askbar" data-a="abrirAsist"><span class="orb"></span><span class="grow">Contale algo a Nosune…</span><span class="mic">' + svg('mic', 22, 2.2) + '</span></button></div></div>';
 }
@@ -1398,7 +1505,7 @@ function renderCargar() {
   if (!S.chat) newChat(null);
   const c = S.chat; const nuevo = c.msgs.length === 1 && c.phase === 'idle';
   const n = paraVos().length;
-  let h = '<div class="asisthead">' + (!nuevo ? '<button class="iconbtn re" data-a="nuevoChat" aria-label="Empezar de nuevo" title="Empezar de nuevo">' + svg('refresh', 22, 2.2) + '</button>' : '') + '<span class="orb lg"></span><b>Nosune</b><span class="sub">' + (c.phase === 'thinking' ? 'Pensando…' : n ? n + (n === 1 ? ' cosa' : ' cosas') + ' para vos' : 'Te escucho') + '</span></div>';
+  let h = nuevo ? '<div class="asisthead"><span class="orb lg"></span></div>' : '';
   h += '<div class="msgs">';
   c.msgs.forEach((m) => {
     if (m.who === 'found') h += '<div class="bub bot card"><span>' + esc(m.text) + '</span>' + m.items.map((it) => { const [ic, k, t, s] = itemTexto(it); return '<div class="found"><span class="ic">' + esc(ic) + '</span><span class="grow"><span class="kicker">' + esc(k) + '</span><br><b>' + esc(t) + '</b>' + (s ? '<br><span class="sub">' + esc(s) + '</span>' : '') + (it.asunto ? '<br><span class="hint">Del mail: ' + esc(it.asunto) + '</span>' : '') + '</span></div>'; }).join('') + '</div>';
@@ -1426,9 +1533,10 @@ function renderComposer() {
   }
   const busy = c.phase === 'thinking' || c.phase === 'saving';
   return '<div class="composer"><div class="wrap">' + chips
+    + '<span class="hint dictar">' + svg('mic', 15, 2.2) + ' Para dictar, tocá el micrófono del teclado y hablá.</span>'
     + '<div class="row"><textarea id="chatInput" rows="1" placeholder="' + (c.phase === 'asking' ? 'Respondé o contá más' : 'Escribile a Nosune') + '"' + (busy ? ' disabled' : '') + '></textarea>'
     + (c.phase === 'thinking' ? '<button class="btn dark" data-a="parar" aria-label="Parar">' + svg('x', 22) + '</button>' : '<button class="btn" data-a="enviar" aria-label="Enviar"' + (busy ? ' disabled' : '') + '>' + svg('send', 22) + '</button>') + '</div>'
-    + '<span class="hint">Para dictar, tocá el micrófono del teclado de tu celular y hablá.</span></div></div>';
+    + '</div></div>';
 }
 function buildPrompt() {
   const p = paciente(); const c = S.chat;
@@ -1854,7 +1962,7 @@ const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (String(cur ?? '')
 const colabSelect = (id, cur, vacio) => '<select id="' + id + '">' + opt('', vacio || 'Nadie todavía', cur || '') + colabs().map((c) => opt(c.id, c.nombre, cur)).join('') + '</select>';
 const sel = (id, obj, cur) => '<select id="' + id + '">' + Object.entries(obj).map(([k, l]) => opt(k, l, cur)).join('') + '</select>';
 const inp = (id, label, value, type, ph, list) => '<label class="f">' + label + '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value || '') + '" data-fresh="1"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + '></label>';
-function sheetHead(title) { return '<div class="appbar"><button class="iconbtn" data-a="volver" aria-label="Volver">' + svg('back', 22, 2.4) + '</button><span class="t">' + esc(title) + '</span></div>'; }
+function sheetHead(title) { return '<div class="appbar"><button class="volverbtn" data-a="volver">' + svg('back', 22, 2.4) + '<span>Volver</span></button></div><span class="h1 sht">' + esc(title) + '</span>'; }
 const fila = (k, v) => '<div><span class="sub">' + esc(k) + '</span><div style="font-weight:600">' + v + '</div></div>';
 
 function sheetFicha() {
@@ -2095,11 +2203,16 @@ const necesitaQuien = () => { if (quien()) return false; S.sheet = { v: 'ajustes
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return;
   const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
+  if (b.closest('.burbuja')) S.bub = null;
   const f = hoy(); const p = paciente();
   switch (a) {
-    case 'sheet': if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; render(); toTop(); break;
+    case 'sheet': S.drawer = false; if (S.sheet) S.stack.push(S.sheet); S.sheet = { v, id: id || null, tarea: b.dataset.tarea || null }; S.confirm = null; render(); toTop(); break;
     case 'cerrar': case 'volver': S.sheet = S.stack.pop() || null; S.confirm = null; render(); toTop(); break;
-    case 'paciente': S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
+    case 'drawer': S.drawer = true; render(); break;
+    case 'atras': irAtras(); break;
+    case 'tab': S.sheet = null; S.stack = []; S.drawer = false; if (b.getAttribute('href') === location.hash || (!location.hash && b.getAttribute('href') === '#inicio')) { render(); toTop(); } break;
+    case 'cerrarDrawer': S.drawer = false; render(); break;
+    case 'paciente': S.drawer = false; S.paciente = id; LS.set('paciente', id); S.sheet = null; S.chat = null; render(); break;
     case 'login': S.sesion = true; LS.set('sesion', true); S.prueba = false; LS.set('prueba', false); S.usuario = ''; S.onb = {}; resolverSesion(); render(); toTop(); break;
     case 'loginSinCuenta': S.sesion = true; LS.set('sesion', true); S.usuario = ''; S.onb = {}; render(); toTop(); break;
     case 'salir': salir(); render(); toTop(); break;
@@ -2241,7 +2354,7 @@ document.addEventListener('click', async (ev) => {
     case 'mailVer': { const pm = propMail(); const it = pm && pm.items[Number(v)]; if (!it) break; pm.items.splice(Number(v), 1); if (!pm.items.length) S.mailProp = null; guardarProp();
       newChat(null); mostrarMail(S.chat, { items: [it], mails: it.mail ? [{ id: it.mail, asunto: it.asunto || '' }] : [], texto: fraseMail(it).replace(/ ¿.*$/, '') + ' Tocá «Corregir» y decime qué cambio.' });
       if (location.hash !== '#cargar') location.hash = '#cargar'; render(); scrollEnd(); break; }
-    case 'burbujaNo': S.bubbleUntil = 0; render(); break;
+    case 'burbujaNo': S.bub = null; render(); break;
     case 'asist': {
       const tar = b.dataset.tarea ? byId('tareas', b.dataset.tarea) : null;
       S.sheet = null; S.stack = []; newChat(null); S.chat.tareaOrigen = tar ? tar.id : null;
@@ -2310,6 +2423,8 @@ document.addEventListener('input', (ev) => { if (ev.target.dataset) ev.target.da
 // y el campo que se está completando queda a la vista junto con el botón principal.
 function ajustarTeclado() {
   const vv = window.visualViewport; if (!vv) return;
+  const r = document.documentElement.style;
+  r.setProperty('--vvh', Math.round(vv.height) + 'px'); r.setProperty('--vvt', Math.max(0, Math.round(vv.offsetTop)) + 'px');
   const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb', kb > 80);
 }
@@ -2317,11 +2432,13 @@ if (window.visualViewport) { window.visualViewport.addEventListener('resize', aj
 document.addEventListener('focusin', (ev) => { if (ev.target.matches && ev.target.matches('input, textarea') && !enComposer(ev.target)) setTimeout(() => { ajustarTeclado(); try { ev.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 300); });
 document.addEventListener('focusout', () => setTimeout(ajustarTeclado, 300));
 const enComposer = (el) => !!(el && el.id === 'chatInput');
-document.addEventListener('focusin', (ev) => { if (enComposer(ev.target)) { document.body.classList.add('escribiendo'); scrollEnd(); } });
+document.addEventListener('focusin', (ev) => { if (enComposer(ev.target)) { document.body.classList.add('escribiendo'); [0, 120, 350, 700].forEach((ms) => setTimeout(() => { ajustarTeclado(); scrollEnd(); }, ms)); } });
+window.addEventListener('scroll', ajustarTeclado, { passive: true }); window.addEventListener('resize', ajustarTeclado); ajustarTeclado();
 document.addEventListener('focusout', () => setTimeout(() => { if (!enComposer(document.activeElement)) document.body.classList.remove('escribiendo'); }, 150));
 
 const VIEWS = ['inicio', 'agenda', 'memoria', 'turnos', 'cargar', 'tareas', 'compras'];
-function route() { const h = location.hash.replace('#', ''); S.view = VIEWS.includes(h) ? h : 'inicio'; if (S.view !== 'cargar') S.prevView = S.view; S.sheet = null; render(); toTop(); if (S.view === 'cargar') scrollEnd(); }
+function route() { const h = location.hash.replace('#', ''); const prev = S.view; S.view = VIEWS.includes(h) ? h : 'inicio'; if (S.view !== 'cargar') S.prevView = S.view;
+  S.viewStack = S.viewStack || []; if (ROOTS.includes(S.view)) S.viewStack = []; else if (!S.goingBack && prev && prev !== S.view) S.viewStack.push(prev); S.goingBack = false; S.drawer = false; S.sheet = null; render(); toTop(); if (S.view === 'cargar') scrollEnd(); }
 window.addEventListener('hashchange', route);
 
 // ---------- arranque ----------

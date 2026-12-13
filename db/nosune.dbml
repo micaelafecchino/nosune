@@ -183,6 +183,7 @@ Enum canal_carga {
   texto
   foto
   formulario  [note: 'La carga manual de respaldo']
+  mail        [note: 'Encontrado en el mail de quien carga (turnos y resultados de estudios). En preguntas quedan los ids de los mails leídos']
 }
 
 Enum tipo_carga {
@@ -258,7 +259,7 @@ Table usuarios {
 Table consentimientos {
   id uuid [pk]
   usuario_id uuid [not null]
-  tipo varchar [not null, note: 'terminos | datos_salud | grabacion_audio | uso_ia. Se piden en el onboarding, entre crear la cuenta y elegir a quién cuidar; grabacion_audio se pide la primera vez que se graba']
+  tipo varchar [not null, note: 'terminos | datos_salud | grabacion_audio | uso_ia | lectura_mail. lectura_mail se pide la primera vez que se busca en el mail. Se piden en el onboarding, entre crear la cuenta y elegir a quién cuidar; grabacion_audio se pide la primera vez que se graba']
   version varchar [not null, note: 'Versión del texto aceptado']
   aceptado_at timestamp [not null]
   revocado_at timestamp
